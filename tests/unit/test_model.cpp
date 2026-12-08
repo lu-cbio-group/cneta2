@@ -237,6 +237,20 @@ TEST_CASE("get_transition_matrix_bounded produces a stochastic matrix", "[model]
         }
     }
 
+    SECTION("a rate matrix of zeros gives the identity"){
+        // No event can happen, so every state stays where it is. Like a
+        // zero elapsed time, this gives a zero matrix to exponentiate.
+        std::vector<double> zero_q(n * n, 0.0);
+        get_transition_matrix_bounded(zero_q.data(), p.data(), 1.0, n);
+
+        for(int i = 0; i < n; ++i){
+            for(int j = 0; j < n; ++j){
+                const double expected = (i == j) ? 1.0 : 0.0;
+                REQUIRE(p[i + j * n] == expected);
+            }
+        }
+    }
+
     SECTION("over long times everything drains into copy number zero"){
         // State 0 is absorbing and reachable from every other state, so the
         // chain must eventually concentrate there.
