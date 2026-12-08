@@ -324,13 +324,16 @@ msgid ""
 "`bsr_mode 3`), `raw_logL`, `penalized_score`, `K_shift_edges`, `shift_eids`,"
 " per-event-type reference mutation rates (`dup_rate_reference`, ...), "
 "length-weighted effective rates (`dup_rate_final_global_weighted`, ...), "
-"`n_edges`, `n_leaves`."
+"`n_edges`, `n_leaves`. With `--wgd_shift_samples` also `wgd_shift_samples` "
+"(the value given) and `n_wgd_multipliers` (the number of WGD multipliers "
+"estimated)."
 msgstr ""
 "每行为 "
 "`key<TAB>value`：`mode`、`model`、`bsr_mode`、`cn_type`、`constrained`、`estmu`、`estimate_bsr0_first`、`rlc_criterion`（`bsr_mode"
 " 3` "
 "时）、`raw_logL`、`penalized_score`、`K_shift_edges`、`shift_eids`、各事件类型的参考突变速率（`dup_rate_reference`"
 " 等）、按枝长加权的有效速率（`dup_rate_final_global_weighted` 等）、`n_edges`、`n_leaves`。"
+"使用 `--wgd_shift_samples` 时还有 `wgd_shift_samples`（给定的值）和 `n_wgd_multipliers`（估计的 WGD multiplier 个数）。"
 
 #: ../../source/file-formats/index.md:134
 msgid "`<ofile>.edge_rates.txt`"
@@ -844,3 +847,7 @@ msgstr "列"
 #: ../../source/file-formats/index.md
 msgid "Meaning"
 msgstr "含义"
+
+#: ../../source/file-formats/index.md
+msgid "With `--wgd_shift_samples` the table has the same 6 more columns as the `cnets` table (`*-edge_rates.txt`, below) with `--use_wgd_shift 1`: `wgd_m_dup`, `wgd_m_del`, `wgd_m_chr_gain`, `wgd_m_chr_loss`, `wgd_m_wgd` (the estimated WGD multipliers used on this branch; 1 on the other branches and for rates that are not estimated) and `is_wgd_shift_edge` (1 on the branches right below a branch with a WGD). The `*_rate` columns are the reference rates times `wgd_m_*`. The two tables of one tree can be compared row by row: both number `eid` from 0 and `start`, `end` from 1."
+msgstr "使用 `--wgd_shift_samples` 时，表格与 `cnets` 使用 `--use_wgd_shift 1` 时的表格（`*-edge_rates.txt`，见下文）一样多出 6 列：`wgd_m_dup`、`wgd_m_del`、`wgd_m_chr_gain`、`wgd_m_chr_loss`、`wgd_m_wgd`（这条分支使用的估计 WGD multiplier；其他分支以及未估计的速率为 1）和 `is_wgd_shift_edge`（紧挨着有 WGD 的分支下面的分支为 1）。`*_rate` 列是参考速率乘以 `wgd_m_*`。同一棵树的两张表可以逐行对照：两者的 `eid` 都从 0 开始编号，`start`、`end` 都从 1 开始。"

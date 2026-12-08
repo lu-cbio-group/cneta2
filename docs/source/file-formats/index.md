@@ -129,7 +129,9 @@ all.
   `bsr_mode 3`), `raw_logL`, `penalized_score`, `K_shift_edges`,
   `shift_eids`, per-event-type reference mutation rates
   (`dup_rate_reference`, ...), length-weighted effective rates
-  (`dup_rate_final_global_weighted`, ...), `n_edges`, `n_leaves`.
+  (`dup_rate_final_global_weighted`, ...), `n_edges`, `n_leaves`. With
+  `--wgd_shift_samples` also `wgd_shift_samples` (the value given) and
+  `n_wgd_multipliers` (the number of WGD multipliers estimated).
 
 `<ofile>.edge_rates.txt`
 : One row per edge. Columns: `eid`, `start`, `end`, `length`,
@@ -141,6 +143,15 @@ all.
   `m_del`, `m_chr_gain`, `m_chr_loss`, `m_wgd`, `is_shift_edge`,
   `local_clock_id`. The last several columns are only meaningful with
   `bsr_mode > 0` (`NA` otherwise).
+
+  With `--wgd_shift_samples` the table has the same 6 more columns as the
+  `cnets` table (`*-edge_rates.txt`, below) with `--use_wgd_shift 1`: `wgd_m_dup`, `wgd_m_del`, `wgd_m_chr_gain`,
+  `wgd_m_chr_loss`, `wgd_m_wgd` (the estimated WGD multipliers used on
+  this branch; 1 on the other branches and for rates that are not
+  estimated) and `is_wgd_shift_edge` (1 on the branches right below a
+  branch with a WGD). The `*_rate` columns are the reference rates times
+  `wgd_m_*`. The two tables of one tree can be compared row by row: both
+  number `eid` from 0 and `start`, `end` from 1.
 
 ### MCMC sampled trees (`*.t`)
 

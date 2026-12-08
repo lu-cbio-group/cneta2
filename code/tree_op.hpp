@@ -289,4 +289,22 @@ void print_branch_lengths(const vector<double>& blens);
 //     }
 // }
 
+
+// cnetml --wgd_shift_samples: the edges whose rates are multiplied after a WGD.
+struct WGD_SHIFT_GROUPS {
+  vector<int> wgd_node;    // per WGD: node at the end of the edge with the WGD
+  vector<int> edge_group;  // per edge: WGD whose multipliers the edge uses, -1 if none
+};
+
+// Read --wgd_shift_samples, e.g. "3,5;8": the samples below each WGD (numbers as in the
+// copy number file), WGDs separated by ';'. Returns 0-based sample ids, one vector per WGD.
+vector<vector<int>> parse_wgd_shift_samples(const string& s, int Ns);
+
+// Find the edge with each WGD and the WGD each edge takes its multipliers from.
+// The edge with a WGD keeps its rates; all edges below it use its multipliers. An edge
+// below several WGDs uses the highest one, so a later WGD in a lineage adds nothing.
+// A WGD on a terminal branch has no edges below it. Throws if the samples of a WGD are
+// not exactly the samples of one subtree.
+WGD_SHIFT_GROUPS get_wgd_shift_groups(const evo_tree& tree, const vector<vector<int>>& wgd_samples);
+
 #endif

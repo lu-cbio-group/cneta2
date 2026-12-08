@@ -1335,6 +1335,9 @@ void update_variables_transformed(evo_tree& rtree, double *x, LNL_TYPE& lnl_type
         }else{ // for other models
           // only update those estimated rates
           update_tree_rates(lnl_type, rtree, x, nparams_est, opt_type.bsr_mode);
+          if(!opt_type.wgd_edge_group.empty() && !opt_type.opt_one_branch){
+              update_edge_rates_wgd_from_x(rtree, x, nparams_est, opt_type);
+          }
 
           if(debug){
               switch(cn_type){
@@ -1394,7 +1397,7 @@ double targetFunk(evo_tree& rtree, const map<int, vector<vector<int>>>& vobs, co
   if(lnl_type.model == DECOMP){
     // nlnl = -1.0 * get_likelihood_decomp(rtree, vobs, obs_decomp, comps, lnl_type);
     if(debug) cout << "checking targetFunk" << endl;
-    if(opt_type.bsr_mode > 0){  // variable rate: all modes use per-edge rates in edge_rates
+    if(uses_edge_rates(opt_type)){  // variable rate: all modes use per-edge rates in edge_rates
       nlnl = -1.0 * get_likelihood_change_variable_rate(rtree, vobs_change, obs_decomp, lnl_type, 0);
     } else {  // constant rate: single global rate shared across all branches
       nlnl = -1.0 * get_likelihood_change(rtree, vobs_change, obs_decomp, lnl_type, 0);
@@ -1868,6 +1871,9 @@ void max_likelihood_BFGS(evo_tree& rtree, const map<int, vector<vector<int>>>& v
     int nrates_arg = estmu ? bsr_slots.size() : 0;
     if(opt_type.bsr_mode > 0 && !opt_type.estimate_bsr0_first) nrates_arg = (int)bsr_slots.size();
     int ndim = get_ndim(estmu, nparams_est, model, cn_type, nrates_arg, n_types_per_edge, n_bsr_edges);
+    // --wgd_shift_samples: one multiplier per WGD and estimated rate, after the rates
+    const bool fit_wgd = estmu && model == DECOMP && !opt_one_branch && !opt_type.wgd_edge_group.empty();
+    if(fit_wgd) ndim += opt_type.n_wgd_groups * (int)opt_type.wgd_slots.size();
 
     if(debug){
       cout << "\nThere are " << ndim << " parameters excluding global mutation rates to optimise " << endl;
@@ -2054,6 +2060,18 @@ void max_likelihood_BFGS(evo_tree& rtree, const map<int, vector<vector<int>>>& v
        }
     }
 
+    if(fit_wgd){
+        int n_types = (int)opt_type.wgd_slots.size();
+        for(int k = 0; k < opt_type.n_wgd_groups; ++k){
+            for(int t = 0; t < n_types; ++t){
+                int idx = wgd_var_index(nparams_est, n_types, k, t);
+                variables[idx] = 1.0;
+                lower_bound[idx] = M_MIN;
+                upper_bound[idx] = M_MAX;
+            }
+        }
+    }
+
     if(debug){
         if(opt_one_branch){
             cout << "only optimize one branch" << endl;
@@ -2203,6 +2221,20 @@ void update_edge_rates_rlc(
             rtree.edge_rates[eid] = child_rate;
             node_rate[child]       = child_rate;
             stk.push(child);
+        }
+    }
+}
+
+
+void update_edge_rates_wgd_from_x(evo_tree& rtree, const double* x, int nparams_est, const OPT_TYPE& opt_type){
+    int n_types = (int)opt_type.wgd_slots.size();
+    rtree.init_edge_rates(RateSet(0, rtree.dup_rate, rtree.del_rate,
+                                  rtree.chr_gain_rate, rtree.chr_loss_rate, rtree.wgd_rate));
+    for(int eid = 0; eid < (int)rtree.edges.size(); ++eid){
+        int k = opt_type.wgd_edge_group[eid];
+        if(k < 0) continue;
+        for(int t = 0; t < n_types; ++t){
+            rtree.edge_rates[eid].*(opt_type.wgd_slots[t].edge_field) *= x[wgd_var_index(nparams_est, n_types, k, t)];
         }
     }
 }

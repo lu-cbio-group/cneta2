@@ -1489,3 +1489,15 @@ msgstr ""
 "仅 `mode=4`：`--tree_file` 中那棵树的每条分支速率表（`cnetml` 写出的 `.edge_rates.txt`，或 "
 "`cnets` 写出的 `-edge_rates.txt`）；祖先状态重建时每条分支使用自身的速率。需要 `model=3`；用于其他 mode "
 "或 model 时 `cnetml` 报错退出。为空：所有分支使用全局速率"
+
+#: ../../source/configuration/options.md
+msgid "Rates after a WGD (`--wgd_shift_samples`)"
+msgstr "WGD 之后的速率（`--wgd_shift_samples`）"
+
+#: ../../source/configuration/options.md
+msgid "e.g. `3,5;8`"
+msgstr "例如 `3,5;8`"
+
+#: ../../source/configuration/options.md
+msgid "Only with `mode=3`, `model=3`, `optim=1`, `estmu=1` and `bsr_mode=0`; otherwise `cnetml` stops with an error. The samples below each WGD, numbered as in the copy number file, separated by commas; WGDs separated by semicolons. The samples of each WGD must be exactly those of one subtree. The branch with a WGD keeps its rates; all branches below it use these rates times one multiplier per estimated rate (0.001 to 100), estimated together with the rates and branch lengths. Separate WGDs have their own multipliers; a WGD below another adds none; a WGD on a terminal branch adds none. Empty: no WGD multipliers"
+msgstr "仅在 `mode=3`、`model=3`、`optim=1`、`estmu=1` 且 `bsr_mode=0` 时可用，否则 `cnetml` 报错退出。每次 WGD 下面的样本，编号与拷贝数文件相同，用逗号分隔；不同的 WGD 用分号分隔。每次 WGD 的样本必须正好是一个子树的全部样本。发生 WGD 的分支保持原速率；它下面的所有分支用这些速率乘以每个被估计速率各一个 multiplier（0.001 到 100），multiplier 与速率和分支长度一起估计。相互独立的 WGD 各有自己的 multiplier；位于另一次 WGD 下面的 WGD 不增加 multiplier；末端分支（通向叶节点的分支）上的 WGD 也不增加。为空：没有 WGD multiplier"

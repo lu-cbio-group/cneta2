@@ -106,6 +106,28 @@ Shift-edge search (`--bsr_mode 3`, with `mode` 3)
   since it would drop the invariant sites. The search prints these counts
   at its start.
 
+Rates below given WGDs (`--wgd_shift_samples`, with `mode` 3)
+: For a tree where the WGDs are known, for example from a published
+  tree. Each WGD is given by the samples below it, numbered as in the
+  copy number file; WGDs are separated by `;`. `"3,5;8"` is one WGD on
+  the branch above samples 3 and 5 and one on the terminal branch to
+  sample 8. The rules match `cnets --use_wgd_shift 1`: the branch with
+  the WGD keeps its rates, and all branches below it use these rates
+  times one multiplier per rate. Separate WGDs have their own
+  multipliers; a WGD below another WGD, or on a terminal branch, adds
+  none. `cnetml` prints the branch of each WGD and what it changes.
+
+  The rates, the multipliers and the branch lengths are estimated
+  together (`--estmu 1`, `--bsr_mode 0`), so the same run without the
+  option is this fit with all multipliers 1. Compare the two with
+  `raw_logL` in the summary, penalised by `n_wgd_multipliers`:
+
+  ```bash
+  cnetml --mode 3 -d 3 --optim 1 --estmu 1 --bsr_mode 0 --tree_file tree.txt -o fit1.txt [data options]
+  cnetml --mode 3 -d 3 --optim 1 --estmu 1 --bsr_mode 0 --tree_file tree.txt -o fit2.txt \
+    --wgd_shift_samples "3,5;8" [data options]
+  ```
+
 Tree search (`tree_search`)
 : - `0` — genetic algorithm. Slow, deprecated.
   - `1` — heuristic/hill-climbing. For at least 5 samples.

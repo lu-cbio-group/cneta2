@@ -237,6 +237,12 @@ Fixed values when `estmu=0`; starting values when `estmu=1` or
 | `--rlc_search_method` | | 1 | 0 / 1 / 2 | `bsr_mode=3` only: outer search over shift edges. 0: exhaustive over all subsets (small trees only); 1: stepwise greedy; 2: genetic algorithm (not implemented; exits with an error) |
 | `--rlc_criterion` | | 0 | 0 / 1 | `bsr_mode=3` only: model-selection criterion. 0: AIC; 1: BIC |
 
+### Rates after a WGD (`--wgd_shift_samples`)
+
+| Option | Short | Default | Values | Description |
+|---|---|---|---|---|
+| `--wgd_shift_samples` | | "" | e.g. `3,5;8` | Only with `mode=3`, `model=3`, `optim=1`, `estmu=1` and `bsr_mode=0`; otherwise `cnetml` stops with an error. The samples below each WGD, numbered as in the copy number file, separated by commas; WGDs separated by semicolons. The samples of each WGD must be exactly those of one subtree. The branch with a WGD keeps its rates; all branches below it use these rates times one multiplier per estimated rate (0.001 to 100), estimated together with the rates and branch lengths. Separate WGDs have their own multipliers; a WGD below another adds none; a WGD on a terminal branch adds none. Empty: no WGD multipliers |
+
 ### Other
 
 | Option | Short | Default | Values | Description |

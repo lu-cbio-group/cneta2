@@ -337,6 +337,87 @@ def test_shift_edge_search_states_its_parameter_count(incl_all, tmp_path, data_d
     assert "AICc also counts the 5 shared ones" in result.stdout
 
 
+# In tiny-tree.txt samples 1 and 3 form a subtree (node 6), and sample 2 is
+# their sister.
+WGD_FIT = {"--mode": 3, "--optim": 1, "--estmu": 1, "--bsr_mode": 0, "-d": 3}
+
+
+def _fit_on_tiny_tree(data_dir, out_file, **extra):
+    return [*cli.cnetml_score_args(
+        cn_file=data_dir / "tiny-cn.txt.gz",
+        times_file=data_dir / "tiny-rel-times.txt",
+        tree_file=data_dir / "tiny-tree.txt",
+        **{**WGD_FIT, "-o": out_file, **extra},
+    )]
+
+
+def _table(path):
+    lines = path.read_text().splitlines()
+    header = lines[0].split("\t")
+    return [dict(zip(header, line.split("\t"))) for line in lines[1:]]
+
+
+def test_wgd_shift_samples_fits_multipliers_below_the_wgd(tmp_path, data_dir,
+                                                          cnetml, run):
+    """--wgd_shift_samples "1,3" puts a WGD on the edge above samples 1 and 3.
+    That edge keeps the rates; the two edges below it use the rates times one
+    multiplier per estimated rate (dup and del with --cn_type 0). Fit 1, the
+    same run without the option, is fit 2 with all multipliers 1, so fit 2 is
+    at least as good."""
+    run([cnetml, *_fit_on_tiny_tree(data_dir, tmp_path / "fit1.txt")]).assert_ok()
+    result = run([cnetml, *_fit_on_tiny_tree(
+        data_dir, tmp_path / "fit2.txt", **{"--wgd_shift_samples": "1,3"})])
+    result.assert_ok()
+    assert "on edge 2 (7 -> 6): the edges below it use multiplier set 1" in result.stdout
+
+    fit1 = read_summary(tmp_path / "fit1.txt.summary.txt")
+    fit2 = read_summary(tmp_path / "fit2.txt.summary.txt")
+    assert "n_wgd_multipliers" not in fit1
+    assert fit2["n_wgd_multipliers"] == "2"
+    assert float(fit2["raw_logL"]) >= float(fit1["raw_logL"]) - LOGL_TOLERANCE
+
+    assert len(_table(tmp_path / "fit1.txt.edge_rates.txt")[0]) == 30
+    rows = _table(tmp_path / "fit2.txt.edge_rates.txt")
+    assert len(rows[0]) == 36
+    for row in rows:
+        below = row["start"] == "6"   # node 6 ends the edge with the WGD
+        assert row["is_wgd_shift_edge"] == ("1" if below else "0")
+        for name in ("chr_gain", "chr_loss", "wgd"):   # not estimated
+            assert row[f"wgd_m_{name}"] == "1"
+        for name in ("dup", "del"):
+            m = float(row[f"wgd_m_{name}"])
+            if not below:
+                assert m == 1
+            assert float(row[f"{name}_rate"]) == pytest.approx(
+                float(fit2[f"{name}_rate_reference"]) * m, rel=1e-6)
+
+
+@pytest.mark.parametrize("samples, message", [
+    ("1,2", "has samples 1 2 3"),     # 1 and 2 are not a subtree without 3
+    ("1,4", "not between 1 and 3"),
+    ("1,3;", "Empty group"),
+])
+def test_wgd_shift_samples_that_are_not_a_subtree_are_refused(
+        samples, message, tmp_path, data_dir, cnetml, run):
+    result = run([cnetml, *_fit_on_tiny_tree(
+        data_dir, tmp_path / "fit.txt", **{"--wgd_shift_samples": samples})])
+    assert_clean_rejection(result, mentions=message)
+
+
+@pytest.mark.parametrize("setting", [
+    {"--bsr_mode": 3, "--estmu": 0},   # WGD fixed plus the shift search: not yet
+    {"--estmu": 0},
+    {"-d": 2},
+    {"--mode": 2},
+])
+def test_wgd_shift_samples_is_refused_outside_its_settings(
+        setting, tmp_path, data_dir, cnetml, run):
+    result = run([cnetml, *_fit_on_tiny_tree(
+        data_dir, tmp_path / "fit.txt",
+        **{"--wgd_shift_samples": "1,3", **setting})])
+    assert_clean_rejection(result, mentions="wgd_shift_samples")
+
+
 def test_tree_search_writes_edge_rates(tmp_path, tiny_sim: Simulation,
                                        cnetml, run):
     out_file = tmp_path / "MaxL.txt"

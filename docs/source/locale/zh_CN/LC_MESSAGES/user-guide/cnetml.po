@@ -450,3 +450,15 @@ msgstr ""
 "mode 4 打印的 log likelihood 没有做 acquisition bias 校正，按读入的 site 计算，不对不变 site "
 "单独计算。使用 `--incl_all 0` 时只读入可变 site，mode 4 也只在这些 site 上重建。只有两步都用 "
 "`--incl_all 1` 运行时，它才等于第 1 步的 log likelihood。"
+
+#: ../../source/user-guide/cnetml.md
+msgid "Rates below given WGDs (`--wgd_shift_samples`, with `mode` 3)"
+msgstr "给定 WGD 下面的速率（`--wgd_shift_samples`，配合 `mode` 3）"
+
+#: ../../source/user-guide/cnetml.md
+msgid "For a tree where the WGDs are known, for example from a published tree. Each WGD is given by the samples below it, numbered as in the copy number file; WGDs are separated by `;`. `\"3,5;8\"` is one WGD on the branch above samples 3 and 5 and one on the terminal branch to sample 8. The rules match `cnets --use_wgd_shift 1`: the branch with the WGD keeps its rates, and all branches below it use these rates times one multiplier per rate. Separate WGDs have their own multipliers; a WGD below another WGD, or on a terminal branch, adds none. `cnetml` prints the branch of each WGD and what it changes."
+msgstr "用于 WGD 位置已知的树，例如文章发表的树。每次 WGD 用它下面的样本给出，编号与拷贝数文件相同；不同的 WGD 用 `;` 分隔。`\"3,5;8\"` 表示两次 WGD：一次在样本 3 和 5 上方的分支上，一次在通向样本 8 的末端分支上。规则与 `cnets --use_wgd_shift 1` 相同：发生 WGD 的分支保持原速率，它下面的所有分支用这些速率乘以每个速率各一个 multiplier。相互独立的 WGD 各有自己的 multiplier；位于另一次 WGD 下面或末端分支上的 WGD 不增加 multiplier。`cnetml` 会打印每次 WGD 所在的分支及其影响。"
+
+#: ../../source/user-guide/cnetml.md
+msgid "The rates, the multipliers and the branch lengths are estimated together (`--estmu 1`, `--bsr_mode 0`), so the same run without the option is this fit with all multipliers 1. Compare the two with `raw_logL` in the summary, penalised by `n_wgd_multipliers`:"
+msgstr "速率、multiplier 和分支长度一起估计（`--estmu 1`、`--bsr_mode 0`），所以不加该选项的同一运行，就是这个拟合在所有 multiplier 为 1 时的情况。比较两者时用 summary 中的 `raw_logL`，并按 `n_wgd_multipliers` 扣除参数："
