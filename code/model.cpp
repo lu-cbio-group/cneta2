@@ -62,8 +62,22 @@ void get_transition_matrix_bounded(double* q, double* p, double t, int n){
 
     double *tmp = new double[n*n];
     memset(tmp, 0.0, n*n*sizeof(double));
+    bool all_zero = true;
     for(int i = 0; i < n*n; i++){
         tmp[i] = q[i] * t;
+        if(tmp[i] != 0.0) all_zero = false;
+    }
+
+    // exp(0) is the identity. r8mat_expm1 takes log2 of the matrix norm,
+    // which for a zero matrix gives -1e30, too large to convert to int.
+    if(all_zero){
+        for(int i = 0; i < n; i++){
+            for(int j = 0; j < n; j++){
+                p[i + j * n] = (i == j) ? 1.0 : 0.0;
+            }
+        }
+        delete [] tmp;
+        return;
     }
 
     double* res = r8mat_expm1(n, tmp);
