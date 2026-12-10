@@ -37,14 +37,15 @@ bool is_valid_NNI(const evo_tree& rtree, const Branch& curBranch){
 
     int id_v = curBranch.second->id;  // chosen branch for NNI (u,v)
 
-    // find another child of node
-    int id_c = 0;
+    // find the other child c of u, the sibling of v
+    int id_c = -1;
     for(auto child : curBranch.first->daughters){
-      if(child != id_c){
+      if(child != id_v){
         id_c = child;
         break;
       }
     }
+    assert(id_c >= 0);
 
     double tv = rtree.nodes[id_v].age;
     double tc = rtree.nodes[id_c].age;
@@ -78,7 +79,7 @@ void get_NNI_branches(const evo_tree& rtree, Branches& nniBranches, Node* node, 
             bool is_valid = is_valid_NNI(rtree, curBranch);
 
             if(is_valid){
-              if(debug) cout << "Only add NNI branch when tc > tv" << endl;
+              if(debug) cout << "Only add NNI branch when tv > tc" << endl;
               int branchID = pairInteger(curBranch.first->id, curBranch.second->id);
               nniBranches.insert(pair<int, Branch>(branchID, curBranch));
             }
