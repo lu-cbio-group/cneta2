@@ -6,6 +6,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <fstream>
 #include <set>
@@ -246,4 +247,95 @@ TEST_CASE("delete_neighbors empties every node, and they can be rebuilt", "[evo_
     tree.generate_neighbors();
     REQUIRE(count_neighbours(tree) == built);
     REQUIRE(neighbours_point_into(tree));
+}
+
+namespace {
+
+// Five samples: ((1,2),(3,(4,5))). Nodes are 0-based: samples 0-4, normal 5, root 6,
+// internal nodes 7-10.
+evo_tree five_sample_tree(){
+    std::vector<edge> edges{
+        edge(0, 6, 5, 0), edge(1, 6, 7, 1),   // root to normal, trunk
+        edge(2, 7, 8, 1), edge(3, 7, 9, 1),   // to (1,2) and (3,(4,5))
+        edge(4, 8, 0, 1), edge(5, 8, 1, 1),   // to samples 1, 2
+        edge(6, 9, 2, 1), edge(7, 9, 10, 1),  // to sample 3 and (4,5)
+        edge(8, 10, 3, 1), edge(9, 10, 4, 1), // to samples 4, 5
+    };
+    return evo_tree(6, edges);
+}
+
+}  // namespace
+
+TEST_CASE("parse_wgd_shift_samples reads 1-based groups separated by ;", "[tree_op]"){
+    std::vector<std::vector<int>> groups = parse_wgd_shift_samples("3,4,5; 1", 5);
+
+    REQUIRE(groups == std::vector<std::vector<int>>{{2, 3, 4}, {0}});
+    REQUIRE_THROWS(parse_wgd_shift_samples("3,6", 5));    // no sample 6
+    REQUIRE_THROWS(parse_wgd_shift_samples("3,3", 5));    // sample given twice
+    REQUIRE_THROWS(parse_wgd_shift_samples("3,4;", 5));   // empty group
+    REQUIRE_THROWS(parse_wgd_shift_samples("3,a", 5));
+}
+
+TEST_CASE("parse_wgd_shift_samples refuses a trailing comma", "[tree_op]"){
+    REQUIRE_THROWS_WITH(parse_wgd_shift_samples("3,4,", 5), Catch::Matchers::ContainsSubstring("Empty entry"));
+    REQUIRE_THROWS_WITH(parse_wgd_shift_samples("3,4,;1", 5), Catch::Matchers::ContainsSubstring("Empty entry"));
+    REQUIRE_THROWS_WITH(parse_wgd_shift_samples("1;3,4, ", 5), Catch::Matchers::ContainsSubstring("Empty entry"));
+}
+
+TEST_CASE("get_wgd_shift_groups: the edges below the WGD use its multipliers", "[tree_op]"){
+    evo_tree tree = five_sample_tree();
+
+    WGD_SHIFT_GROUPS g = get_wgd_shift_groups(tree, {{2, 3, 4}});
+
+    REQUIRE(g.wgd_node == std::vector<int>{9});
+    // edge 3 has the WGD and keeps its rates; edges 6-9 are below it
+    REQUIRE(g.edge_group == std::vector<int>{-1, -1, -1, -1, -1, -1, 0, 0, 0, 0});
+}
+
+TEST_CASE("get_wgd_shift_groups: separate WGDs each have their own multipliers", "[tree_op]"){
+    evo_tree tree = five_sample_tree();
+
+    WGD_SHIFT_GROUPS g = get_wgd_shift_groups(tree, {{0, 1}, {3, 4}});
+
+    REQUIRE(g.wgd_node == std::vector<int>{8, 10});
+    REQUIRE(g.edge_group == std::vector<int>{-1, -1, -1, -1, 0, 0, -1, -1, 1, 1});
+}
+
+TEST_CASE("get_wgd_shift_groups: a later WGD in a lineage adds no multipliers", "[tree_op]"){
+    evo_tree tree = five_sample_tree();
+
+    WGD_SHIFT_GROUPS g = get_wgd_shift_groups(tree, {{3, 4}, {2, 3, 4}});
+
+    REQUIRE(g.wgd_node == std::vector<int>{10, 9});
+    // edges 8 and 9 are below both WGDs and use the higher one (the second)
+    REQUIRE(g.edge_group == std::vector<int>{-1, -1, -1, -1, -1, -1, 1, 1, 1, 1});
+}
+
+TEST_CASE("get_wgd_shift_groups: a WGD on a terminal branch has no edges below it", "[tree_op]"){
+    evo_tree tree = five_sample_tree();
+
+    WGD_SHIFT_GROUPS g = get_wgd_shift_groups(tree, {{2}});
+
+    REQUIRE(g.wgd_node == std::vector<int>{2});
+    REQUIRE(g.edge_group == std::vector<int>(10, -1));
+}
+
+TEST_CASE("get_wgd_shift_groups: samples that are not one subtree are refused", "[tree_op]"){
+    evo_tree tree = five_sample_tree();
+
+    // the smallest subtree with samples 3 and 4 also has sample 5
+    REQUIRE_THROWS_WITH(get_wgd_shift_groups(tree, {{2, 3}}),
+        Catch::Matchers::ContainsSubstring("has samples 3 4 5"));
+    REQUIRE_THROWS(get_wgd_shift_groups(tree, {{0, 1}, {1, 0}}));  // same WGD twice
+}
+
+TEST_CASE("get_wgd_shift_groups: an id that is not a sample of the tree is refused", "[tree_op]"){
+    evo_tree tree = five_sample_tree();   // samples 0-4; leaf 5 is the normal sample
+
+    // called directly, without parse_wgd_shift_samples, so the ids are not checked before
+    REQUIRE_THROWS_WITH(get_wgd_shift_groups(tree, {{5}}), Catch::Matchers::ContainsSubstring("between 1 and 5"));   // normal sample
+    REQUIRE_THROWS_WITH(get_wgd_shift_groups(tree, {{7}}), Catch::Matchers::ContainsSubstring("between 1 and 5"));   // internal node
+    REQUIRE_THROWS_WITH(get_wgd_shift_groups(tree, {{-1}}), Catch::Matchers::ContainsSubstring("between 1 and 5"));
+    REQUIRE_THROWS_WITH(get_wgd_shift_groups(tree, {{0, 9}}), Catch::Matchers::ContainsSubstring("between 1 and 5"));
+    REQUIRE_THROWS_WITH(get_wgd_shift_groups(tree, {{}}), Catch::Matchers::ContainsSubstring("no samples"));
 }

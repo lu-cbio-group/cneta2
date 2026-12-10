@@ -289,4 +289,26 @@ void print_branch_lengths(const vector<double>& blens);
 //     }
 // }
 
+
+// cnetml --wgd_shift_samples: the edges whose rates are multiplied after a WGD.
+struct WGD_SHIFT_GROUPS {
+  vector<int> wgd_node;    // per WGD: node at the end of the edge with the WGD
+  vector<int> edge_group;  // per edge: WGD whose multipliers the edge uses, -1 if none
+};
+
+// Read --wgd_shift_samples, e.g. "3,5;8": the samples below each WGD, WGDs separated by ';'.
+// The input numbers are 1-based, as in the copy number file (1 to Ns). The result is
+// 0-based: each sample number minus 1, one vector per WGD.
+vector<vector<int>> parse_wgd_shift_samples(const string& s, int Ns);
+
+// Map each WGD sample group to the edge entering its clade.
+// wgd_samples holds 0-based sample ids, as returned by parse_wgd_shift_samples.
+// An edge uses the rate multipliers of the first WGD on its path from the root, among the
+// WGDs on or above the start of the edge. The edge that carries that WGD keeps the
+// baseline rates. Later WGDs on the same path add no new rate shift.
+// A WGD on a terminal edge affects no rates because it has no descendant edges.
+// Throws if a group is empty, has an id that is not a sample of the tree, or does not
+// match exactly the samples of a single clade.
+WGD_SHIFT_GROUPS get_wgd_shift_groups(const evo_tree& tree, const vector<vector<int>>& wgd_samples);
+
 #endif
