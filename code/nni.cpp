@@ -839,6 +839,30 @@ void do_hill_climbing_NNI(evo_tree& rtree, const map<int, vector<vector<int>>>& 
     bool changeBran = true;
     if(cons)    changeBran = false;  // not change branch lengths in NNIs when doing constrained optimization for convenience
 
+    // One fit of all branch lengths under the time constraints; returns the log-likelihood
+    auto fit_constrained = [&](){
+        double min_nlnl = MAX_NLNL;
+        max_likelihood_BFGS(rtree, vobs, vobs_change, obs_decomp, comps, lnl_type, opt_type, min_nlnl);
+        return -min_nlnl;
+    };
+    // Refit the tree after applying an NNI: all branch lengths (repeated until the score
+    // reaches target or stops gaining, if constrained), then the rates if estimated
+    auto refit = [&](double target){
+        double score;
+        if(cons){
+            opt_type.estmu = 0;
+            score = optimize_until(fit_constrained, -MAX_NLNL, target, loglh_epsilon);
+            opt_type.estmu = estmu;
+            rtree.update_neighbor_lengths();
+        }else{
+            score = optimize_all_branches(rtree, vobs, vobs_change, obs_decomp, comps, lnl_type, 2, loglh_epsilon);
+        }
+        if(estmu){
+            score = optimize_mutation_rates(rtree, vobs, vobs_change, obs_decomp, comps, lnl_type, tolerance);
+        }
+        return score;
+    };
+
     double curScore = rtree.score;
     double curBestScore = curScore;
     double originalScore = curScore;
@@ -961,14 +985,10 @@ void do_hill_climbing_NNI(evo_tree& rtree, const map<int, vector<vector<int>>>& 
 
         if(cons){  // optimization of all branches under time constraints
             if(debug) cout << "\n1st global optimization" << endl;
-            double min_nlnl = MAX_NLNL;
             opt_type.estmu = 0;
-            while(-min_nlnl < curScore){
-                min_nlnl = MAX_NLNL;
-                max_likelihood_BFGS(rtree, vobs, vobs_change, obs_decomp, comps, lnl_type, opt_type, min_nlnl);
-            } 
-            opt_type.estmu = estmu;           
-            curScore = -min_nlnl;
+            // repeat the fit until the tree scores at least as before the NNIs, or stops gaining
+            curScore = optimize_until(fit_constrained, -MAX_NLNL, curScore, loglh_epsilon);
+            opt_type.estmu = estmu;
 
             // need to keep neighbours updated in NNI after updating lengths of all edges, which will be used in NNIs
             // if(debug){
@@ -1060,43 +1080,15 @@ void do_hill_climbing_NNI(evo_tree& rtree, const map<int, vector<vector<int>>>& 
                     cout << "Newick String for current tree after applying best NNI is " << rtree.make_newick() << endl;
                 }
 
-                bool isbetter = (curScore > appliedNNIs.at(0).newloglh - 0.1);
-                
-                while(!isbetter){
-                    if(cons){
-                        if(debug) cout << "global optimization after reduced NNI of size 1" << endl;
-                        double min_nlnl = MAX_NLNL;
-                        opt_type.estmu = 0;
-                        while(-min_nlnl < appliedNNIs.at(0).newloglh){
-                            min_nlnl = MAX_NLNL;
-                            max_likelihood_BFGS(rtree, vobs, vobs_change, obs_decomp, comps, lnl_type, opt_type, min_nlnl);
-                        }
-                        opt_type.estmu = estmu;
-                        curScore = -min_nlnl;
-                        // if(debug){
-                        //     cout << "current tree " << rtree.make_newick() << endl;
-                        //     cout << "neighbors before updating lengths" << endl;
-                        //     rtree.print_neighbors();       
-                        // }           
-                        rtree.update_neighbor_lengths();
-                        // if(debug){
-                        //     cout << "neighbors after updating lengths" << endl;
-                        //     rtree.print_neighbors();       
-                        // }  
-                    }else{
-                        curScore = optimize_all_branches(rtree, vobs, vobs_change, obs_decomp, comps, lnl_type, 2, loglh_epsilon);
-                    }
-
-                    if(estmu){
-                        curScore = optimize_mutation_rates(rtree, vobs, vobs_change, obs_decomp, comps, lnl_type, tolerance);
-                    }                
-
-                    isbetter = (curScore > appliedNNIs.at(0).newloglh - 0.1);
-
+                // refit until the tree scores within 0.1 of the best NNI's score, or stops gaining
+                double best_nni_score = appliedNNIs.at(0).newloglh;
+                if(curScore <= best_nni_score - 0.1){
+                    if(debug) cout << "global optimization after reduced NNI of size 1" << endl;
+                    curScore = optimize_until([&](){ return refit(best_nni_score); }, -MAX_NLNL, best_nni_score - 0.1, loglh_epsilon);
                     if(debug){
-                        cout << "current score " << curScore << ", best NNI score " << appliedNNIs.at(0).newloglh << endl;
+                        cout << "current score " << curScore << ", best NNI score " << best_nni_score << endl;
                         cout << "Current estimation of mutation rates are: " << endl;
-                        rtree.print_mutation_rates(lnl_type.model, lnl_type.cn_type);                    
+                        rtree.print_mutation_rates(lnl_type.model, lnl_type.cn_type);
                     }
                 }
                 // assert(curScore > appliedNNIs.at(0).newloglh - 0.1);
@@ -1106,38 +1098,11 @@ void do_hill_climbing_NNI(evo_tree& rtree, const map<int, vector<vector<int>>>& 
                     // failed sometimes
                     cout << "current score " << curScore << ", best NNI score " << appliedNNIs.at(0).newloglh << endl;
                 }
-                bool isbetter = (curScore > appliedNNIs.at(0).newloglh - 0.1);
-                
-                while(!isbetter){
-                    if(cons){
-                        if(debug) cout << "global optimization after original NNI of size 1" << endl;
-                        double min_nlnl = MAX_NLNL;
-                        opt_type.estmu = 0;
-                        while(-min_nlnl < appliedNNIs.at(0).newloglh){
-                            min_nlnl = MAX_NLNL;
-                            max_likelihood_BFGS(rtree, vobs, vobs_change, obs_decomp, comps, lnl_type, opt_type, min_nlnl);
-                        }
-                        opt_type.estmu = estmu;
-                        curScore = -min_nlnl;
-                        // if(debug){
-                        //     cout << "current tree " << rtree.make_newick() << endl;
-                        //     cout << "neighbors before updating lengths" << endl;
-                        //     rtree.print_neighbors();       
-                        // }           
-                        rtree.update_neighbor_lengths();
-                        // if(debug){
-                        //     cout << "neighbors after updating lengths" << endl;
-                        //     rtree.print_neighbors();       
-                        // }  
-                    }else{
-                        curScore = optimize_all_branches(rtree, vobs, vobs_change, obs_decomp, comps, lnl_type, 2, loglh_epsilon);
-                    }
-
-                    if(estmu){
-                        curScore = optimize_mutation_rates(rtree, vobs, vobs_change, obs_decomp, comps, lnl_type, tolerance);
-                    } 
-
-                    isbetter = (curScore > appliedNNIs.at(0).newloglh - 0.1);
+                // refit until the tree scores within 0.1 of the best NNI's score, or stops gaining
+                double best_nni_score = appliedNNIs.at(0).newloglh;
+                if(curScore <= best_nni_score - 0.1){
+                    if(debug) cout << "global optimization after original NNI of size 1" << endl;
+                    curScore = optimize_until([&](){ return refit(best_nni_score); }, -MAX_NLNL, best_nni_score - 0.1, loglh_epsilon);
                 }
 
             }

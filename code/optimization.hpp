@@ -561,6 +561,21 @@ inline int pick_best_improving(int n, const vector<char>& evaluated, const vecto
     return best;
 }
 
+// Repeats an optimisation step until its score (a log-likelihood) reaches target.
+// Stops early when a step gains less than min_gain over the score before it: a
+// converged optimiser started again from the same point returns the same score,
+// so without this the loop would never end when target is out of reach.
+// score is the score before the first step; returns the score of the last step.
+inline double optimize_until(const std::function<double()>& step, double score, double target, double min_gain){
+    while(score < target){
+        double next = step();
+        bool gained = next - score >= min_gain;
+        score = next;
+        if(!gained) break;
+    }
+    return score;
+}
+
 // Outer stepwise greedy search for shift edges under ML-RLC.
 // At each step adds/removes the shift edge that most improves compute_rlc_ic's score
 // (AIC or BIC per opt_type.rlc_criterion).
