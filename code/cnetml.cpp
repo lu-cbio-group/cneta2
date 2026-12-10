@@ -496,7 +496,10 @@ void do_hill_climbing(evo_tree& min_nlnl_tree, int Ns, int Npop, int Ngen, int i
     vector<int> index3(num2refine, 0);
     for(int i = 0; i < num2refine; ++i){
         lnLs3[i] = trees3[i].score;
+        index3[i] = i;
     }
+    // order of the kept trees, best first
+    stable_sort(index3.begin(), index3.end(), [&](int i, int j){ return lnLs3[i] > lnLs3[j]; });
 
     cout << "\nNumber of trees to refine with stochastic and hill climbing NNIs " << num2refine << endl;
     if(debug){
@@ -530,23 +533,9 @@ void do_hill_climbing(evo_tree& min_nlnl_tree, int Ns, int Npop, int Ngen, int i
         do_hill_climbing_NNI(ttree, vobs, vobs_change, obs_decomp, comps, lnl_type, opt_type, loglh_epsilon, speed_nni);
         ttree.delete_neighbors();
 
-        // evo_tree btree = find_best_trees(trees3, lnLs3, index3, 1)[0];
-        // assert(btree.score == lnLs3[index3[0]]);
-
-        double idx_worst = index3[index3.size() - 1];
-        double max_lnl = lnLs3[index3[0]];
-        double min_lnl = lnLs3[idx_worst];
-
-        // Replace the worst tree
-        if(ttree.score > max_lnl){  // better than best tree in C
-          trees3[index3[idx_worst]] = ttree;
-          lnLs3[index3[idx_worst]] = ttree.score;
+        // Replace the worst kept tree if the new tree is better; start counting again after a new best tree
+        if(replace_worst_kept_tree(trees3, lnLs3, index3, ttree)){
           count = 0;
-        }else{
-          if(ttree.score > min_lnl){ // better than worst tree in C
-            trees3[index3[idx_worst]] = ttree;
-            lnLs3[index3[idx_worst]] = ttree.score;
-          }
         }
     }
 

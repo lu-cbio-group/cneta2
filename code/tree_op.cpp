@@ -1524,6 +1524,23 @@ void print_branch_lengths(const vector<double>& blens){
     cout << endl;
 }
 
+
+bool replace_worst_kept_tree(vector<evo_tree>& trees, vector<double>& scores, vector<int>& order, const evo_tree& candidate){
+    assert(!order.empty());
+    int worst = order.back();
+    double best_score = scores[order.front()];
+
+    if(candidate.score <= scores[worst]){
+        return false;
+    }
+
+    trees[worst] = candidate;
+    scores[worst] = candidate.score;
+    stable_sort(order.begin(), order.end(), [&](int i, int j){ return scores[i] > scores[j]; });
+
+    return candidate.score > best_score;
+}
+
 // vector<double> get_blens_from_intervals(evo_tree& rtree, double *x){
 //     vector<double> intervals;
 //     // The estimated value may be nan
