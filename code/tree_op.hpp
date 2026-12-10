@@ -296,15 +296,19 @@ struct WGD_SHIFT_GROUPS {
   vector<int> edge_group;  // per edge: WGD whose multipliers the edge uses, -1 if none
 };
 
-// Read --wgd_shift_samples, e.g. "3,5;8": the samples below each WGD (numbers as in the
-// copy number file), WGDs separated by ';'. Returns 0-based sample ids, one vector per WGD.
+// Read --wgd_shift_samples, e.g. "3,5;8": the samples below each WGD, WGDs separated by ';'.
+// The input numbers are 1-based, as in the copy number file (1 to Ns). The result is
+// 0-based: each sample number minus 1, one vector per WGD.
 vector<vector<int>> parse_wgd_shift_samples(const string& s, int Ns);
 
-// Find the edge with each WGD and the WGD each edge takes its multipliers from.
-// The edge with a WGD keeps its rates; all edges below it use its multipliers. An edge
-// below several WGDs uses the highest one, so a later WGD in a lineage adds nothing.
-// A WGD on a terminal branch has no edges below it. Throws if the samples of a WGD are
-// not exactly the samples of one subtree.
+// Map each WGD sample group to the edge entering its clade.
+// wgd_samples holds 0-based sample ids, as returned by parse_wgd_shift_samples.
+// An edge uses the rate multipliers of the first WGD on its path from the root, among the
+// WGDs on or above the start of the edge. The edge that carries that WGD keeps the
+// baseline rates. Later WGDs on the same path add no new rate shift.
+// A WGD on a terminal edge affects no rates because it has no descendant edges.
+// Throws if a group is empty, has an id that is not a sample of the tree, or does not
+// match exactly the samples of a single clade.
 WGD_SHIFT_GROUPS get_wgd_shift_groups(const evo_tree& tree, const vector<vector<int>>& wgd_samples);
 
 #endif

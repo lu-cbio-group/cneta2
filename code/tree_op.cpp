@@ -1618,6 +1618,10 @@ vector<vector<int>> parse_wgd_shift_samples(const string& s, int Ns){
     }
     for(const string& field : fields){
         const string context = "--wgd_shift_samples group '" + trim(field) + "'";
+        // split_string drops an empty field after a final ','
+        if(!trim(field).empty() && trim(field).back() == ','){
+            throw runtime_error("Empty entry in " + context);
+        }
         vector<int> group = parse_int_list(field, ',', context);
         if(group.empty()){
             throw runtime_error("Empty group in --wgd_shift_samples '" + s + "'");
@@ -1651,12 +1655,25 @@ WGD_SHIFT_GROUPS get_wgd_shift_groups(const evo_tree& tree, const vector<vector<
 
     WGD_SHIFT_GROUPS res;
     for(const vector<int>& group : wgd_samples){
+        if(group.empty()){
+            throw runtime_error("A WGD has no samples in --wgd_shift_samples");
+        }
+        // the last leaf is the normal sample, which is not one of the samples
+        const int Ns = tree.nleaf - 1;
+        for(int sample : group){
+            if(sample < 0 || sample >= Ns){
+                throw runtime_error("Sample " + to_string(sample + 1) + " in --wgd_shift_samples is not between 1 and " + to_string(Ns));
+            }
+        }
         set<int> want(group.begin(), group.end());
         // the smallest subtree with all samples of the WGD
         int wnode = -1;
         for(int nid = 0; nid < (int)tree.nodes.size(); ++nid){
             if(!includes(tips[nid].begin(), tips[nid].end(), want.begin(), want.end())) continue;
             if(wnode < 0 || tips[nid].size() < tips[wnode].size()) wnode = nid;
+        }
+        if(wnode < 0){
+            throw runtime_error("No subtree has all the samples of a WGD in --wgd_shift_samples");
         }
         if(tips[wnode] != want){
             string given, found;

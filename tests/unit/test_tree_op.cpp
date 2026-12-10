@@ -276,6 +276,12 @@ TEST_CASE("parse_wgd_shift_samples reads 1-based groups separated by ;", "[tree_
     REQUIRE_THROWS(parse_wgd_shift_samples("3,a", 5));
 }
 
+TEST_CASE("parse_wgd_shift_samples refuses a trailing comma", "[tree_op]"){
+    REQUIRE_THROWS_WITH(parse_wgd_shift_samples("3,4,", 5), Catch::Matchers::ContainsSubstring("Empty entry"));
+    REQUIRE_THROWS_WITH(parse_wgd_shift_samples("3,4,;1", 5), Catch::Matchers::ContainsSubstring("Empty entry"));
+    REQUIRE_THROWS_WITH(parse_wgd_shift_samples("1;3,4, ", 5), Catch::Matchers::ContainsSubstring("Empty entry"));
+}
+
 TEST_CASE("get_wgd_shift_groups: the edges below the WGD use its multipliers", "[tree_op]"){
     evo_tree tree = five_sample_tree();
 
@@ -321,4 +327,15 @@ TEST_CASE("get_wgd_shift_groups: samples that are not one subtree are refused", 
     REQUIRE_THROWS_WITH(get_wgd_shift_groups(tree, {{2, 3}}),
         Catch::Matchers::ContainsSubstring("has samples 3 4 5"));
     REQUIRE_THROWS(get_wgd_shift_groups(tree, {{0, 1}, {1, 0}}));  // same WGD twice
+}
+
+TEST_CASE("get_wgd_shift_groups: an id that is not a sample of the tree is refused", "[tree_op]"){
+    evo_tree tree = five_sample_tree();   // samples 0-4; leaf 5 is the normal sample
+
+    // called directly, without parse_wgd_shift_samples, so the ids are not checked before
+    REQUIRE_THROWS_WITH(get_wgd_shift_groups(tree, {{5}}), Catch::Matchers::ContainsSubstring("between 1 and 5"));   // normal sample
+    REQUIRE_THROWS_WITH(get_wgd_shift_groups(tree, {{7}}), Catch::Matchers::ContainsSubstring("between 1 and 5"));   // internal node
+    REQUIRE_THROWS_WITH(get_wgd_shift_groups(tree, {{-1}}), Catch::Matchers::ContainsSubstring("between 1 and 5"));
+    REQUIRE_THROWS_WITH(get_wgd_shift_groups(tree, {{0, 9}}), Catch::Matchers::ContainsSubstring("between 1 and 5"));
+    REQUIRE_THROWS_WITH(get_wgd_shift_groups(tree, {{}}), Catch::Matchers::ContainsSubstring("no samples"));
 }
