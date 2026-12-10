@@ -7,8 +7,10 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <cmath>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "nni.hpp"
 #include "tree_op.hpp"
@@ -58,6 +60,41 @@ TEST_CASE("is_valid_NNI rejects a child that is younger than its sibling", "[nni
 
     std::swap(tree.nodes[U].daughters[0], tree.nodes[U].daughters[1]);
     REQUIRE_FALSE(is_valid_NNI(tree, branch));
+}
+
+TEST_CASE("save and restore keep each branch length on its own edge after an NNI", "[nni]"){
+    // An NNI moves neighbours together with their old edge IDs, so after it a
+    // neighbour's ID can name another edge. Hill climbing saves the branch
+    // lengths before trying several NNIs and restores them if the tree got
+    // worse; the lengths must come back on the same edges.
+    evo_tree tree = read_tree_info(data_path("tiny-tree.txt"), NS);
+    tree.generate_neighbors();
+
+    // NNI on U -> V: V's child A and U's other child (SIBLING) swap places.
+    const int A = 2;
+    NNIMove move;
+    move.node1 = &tree.nodes[U];
+    move.node2 = &tree.nodes[V];
+    move.node1Nei_it = tree.nodes[U].findNeighborIt(&tree.nodes[SIBLING]);
+    move.node2Nei_it = tree.nodes[V].findNeighborIt(&tree.nodes[A]);
+    do_one_NNI(tree, move, 1);
+
+    // The two edges the NNI changed have different lengths, so a swap shows.
+    const int e_ua = tree.get_edge_id(U, A);
+    const int e_vc = tree.get_edge_id(V, SIBLING);
+    REQUIRE(std::abs(tree.edges[e_ua].length - tree.edges[e_vc].length) > 0.1);
+
+    std::vector<double> before;
+    for(const auto& e : tree.edges) before.push_back(e.length);
+
+    DoubleVector lenvec;
+    save_branch_lengths(tree, lenvec);
+    restore_branch_lengths(tree, lenvec);
+
+    for(size_t i = 0; i < tree.edges.size(); ++i){
+        INFO("edge " << i);
+        REQUIRE(tree.edges[i].length == before[i]);
+    }
 }
 
 TEST_CASE("get_NNI_branches finds the inner branch of the fixture tree", "[nni]"){

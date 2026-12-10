@@ -1227,7 +1227,10 @@ bool is_tree_valid(evo_tree& rtree, const double max_tobs, int age, int cons){
 }
 
 // Save all branch lengths in a vector for optimization
-// Assume lenvec is the size of all branches, using ID of end node to distinguish each edge
+// Assume lenvec is the size of all branches, indexed by edge ID.
+// The index is the edge that joins the two nodes, not the neighbour's own ID:
+// an NNI moves neighbours together with their old IDs, so after an NNI a
+// neighbour's ID can name another edge.
 void save_branch_lengths(evo_tree& rtree, DoubleVector &lenvec, int startid, Node* node, Node* dad) {
     int debug = 0;
 
@@ -1254,7 +1257,7 @@ void save_branch_lengths(evo_tree& rtree, DoubleVector &lenvec, int startid, Nod
 
     FOR_NEIGHBOR_IT(node, dad, it){
         // cout << " neighbor " <<  (*it)->id + 1 << " with length " <<  (*it)->length << endl;
-    	(*it)->getLength(lenvec, (*it)->id);
+        (*it)->getLength(lenvec, rtree.get_edge_id(node->id, (*it)->node->id));
         // cout  << " length of neighbor " << (*it)->id + 1 << " is " << lenvec[(*it)->id] << endl;
     	save_branch_lengths(rtree, lenvec, startid, (Node* )(*it)->node, node);
     }
@@ -1269,7 +1272,7 @@ void save_branch_lengths(evo_tree& rtree, DoubleVector &lenvec, int startid, Nod
 }
 
 
-// Restoring branch lengths from a vector
+// Restoring branch lengths from a vector (indexed by edge ID, as in save_branch_lengths)
 void restore_branch_lengths(evo_tree& rtree, DoubleVector &lenvec, int startid, Node* node, Node* dad) {
     int debug = 0;
     if(debug) cout << "\nrestoring branch lengths from a vector" << endl;
@@ -1280,7 +1283,11 @@ void restore_branch_lengths(evo_tree& rtree, DoubleVector &lenvec, int startid, 
     }
 
     FOR_NEIGHBOR_IT(node, dad, it){
-        int idx = (*it)->id + startid;   // edge id
+        // The edge that joins the two nodes; also reset both neighbours' IDs to it
+        int eid = rtree.get_edge_id(node->id, (*it)->node->id);
+        (*it)->id = eid;
+        (*it)->node->findNeighbor(node)->id = eid;
+        int idx = eid + startid;
 
     	(*it)->setLength(lenvec, idx);
         (*it)->node->findNeighbor(node)->setLength(lenvec, idx);
