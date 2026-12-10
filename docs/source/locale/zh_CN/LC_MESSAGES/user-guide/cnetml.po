@@ -260,6 +260,21 @@ msgstr ""
 "选择估计哪些类别的速率。这个参数只有 `cnetml`/`cnetmcmc` 有；`cnets` 没有 "
 "`cn_type`，而是通过把对应速率参数设为零来关闭某类事件（见 [`cnets` 参数](cnets.md#options)）。"
 
+#: ../../source/user-guide/cnetml.md:149
+msgid ""
+"With model 3 and absolute copy numbers, `cn_type 1` uses the chromosome-"
+"level estimate and warns if copy numbers vary within a chromosome. With "
+"`is_bin 0`, it retains all input sites so every observed chromosome is "
+"represented. `cn_type 2` measures site changes from the baseline implied "
+"by WGD, without a chromosome adjustment. `cn_type 3` uses a diploid "
+"baseline for chromosome and site changes. The diagnostic can still report "
+"evidence of WGD with `cn_type 3`."
+msgstr ""
+"模型 3 使用绝对拷贝数时，`cn_type 1` 采用染色体水平的估计。如果同一染色体内的拷贝数不同，程序会发出警告。"
+"设置 `is_bin 0` 时，程序会保留所有输入位点，确保每条观测到的染色体都有数据。"
+"`cn_type 2` 以 WGD 对应的拷贝数为基线估计位点变化，无需校正染色体变化。"
+"`cn_type 3` 以二倍体为基线估计染色体和位点变化，诊断信息仍可报告 WGD 的迹象。"
+
 #: ../../source/user-guide/cnetml.md:93
 msgid "Inputs"
 msgstr "输入"

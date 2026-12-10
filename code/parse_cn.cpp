@@ -386,6 +386,11 @@ void cn_to_decomposition(const vector<vector<vector<int>>>& s_info,
                 exit(EXIT_FAILURE);
             }            
             cc.cn_change_chr = sample_change_chr[i][chr - 1];   // chr is 1-based in input, but sample_change_chr is 0-based
+            if(input_property.cn_type == EXCLUDE_SEG){
+                cc.cn_change_site = input_property.is_total ? 0 : NO_CHANGE_HAPLOTYPE;
+                s_info_change[i][j] = cc;
+                continue;
+            }
             int cn_change_tag = cc.cn_change_chr % CHANGE_CHR;
             // if there is chromosome change, adjust site change accordingly to avoid double counting
             int site_change = sample_change_site[i][j];
@@ -1751,6 +1756,10 @@ void read_data_var_regions_by_chr_change(map<int, vector<vector<int>>>& data_cha
     vector<vector<int>> sample_change_site;
     // only compute copy number changes if not meta information is provided
     if(!input_property.is_rcn){   
+        // The segment-only path still uses the decomposition covered by issue #49.
+        const bool use_chr = input_property.cn_type != EXCLUDE_CHR;
+        const bool use_site = input_property.cn_type != EXCLUDE_SEG;
+        const bool use_wgd = input_property.cn_type != EXCLUDE_WGD;
         vector<pair<int,int>> states_chr = build_pair_states(input_property.max_chr_change_haplotype);
         vector<pair<int,int>> states_site = build_pair_states(input_property.max_site_change_haplotype);
 
@@ -1770,6 +1779,12 @@ void read_data_var_regions_by_chr_change(map<int, vector<vector<int>>>& data_cha
             cout << "\nReading meta information from file: " << meta_file << endl;
             read_meta_info(meta_file, input_property.Ns, input_data.sample_num_wgd, sample_change_chr, sample_change_site, input_property, debug);
 
+            if(!use_chr){
+                for(auto& changes : sample_change_chr) changes.clear();
+            }
+            if(!use_site){
+                for(auto& changes : sample_change_site) changes.clear();
+            }
             compute_max_changes(sample_change_chr, sample_change_site, input_data.chr_max_change, input_data.site_max_change, states_chr, states_site, input_property.is_total, debug);
         }
 
@@ -1788,28 +1803,64 @@ void read_data_var_regions_by_chr_change(map<int, vector<vector<int>>>& data_cha
             get_sample_ploidy_haplotype(s_info, sample_avg_cnA, sample_chr_cnA, sample_avg_cnB, sample_chr_cnB, input_property.cn_max);
         }
 
+        // Use one WGD count per sample for decomposition. Keep the original counts for diagnostics.
+        vector<int> wgd_counts = input_data.sample_num_wgd;
+        if(!use_wgd) fill(wgd_counts.begin(), wgd_counts.end(), 0);
+
+        if(!use_wgd || !use_chr){
+            // With no chromosome effects, the only baseline shift is genome doubling.
+            // With no WGD, both haplotypes start at one copy.
+            for(int i = 0; i < input_property.Ns; ++i){
+                const int nwgd = wgd_counts[i];
+                if(nwgd < 0 || nwgd >= std::numeric_limits<int>::digits - 1){
+                    throw runtime_error("WGD count out of range for sample " + to_string(i + 1));
+                }
+                const double baseline = std::ldexp(1.0, nwgd);
+                sample_avg_cn[i] = NORM_PLOIDY * baseline;
+                if(!input_property.is_total){
+                    sample_avg_cnA[i] = baseline;
+                    sample_avg_cnB[i] = baseline;
+                }
+            }
+        }
+
+        if(!use_site && any_of(s_info.begin(), s_info.end(), [](const auto& sites){
+            return adjacent_find(sites.begin(), sites.end(), [](const auto& a, const auto& b){
+                return a[0] == b[0] && a[2] != b[2];
+            }) != sites.end();
+        })){
+            cerr << "Warning: copy numbers vary within a chromosome, but --cn_type 1 "
+                 << "does not model site changes. Using the chromosome-level estimate." << endl;
+        }
+
         bool all_zero = std::all_of(input_data.chr_max_change.begin(), input_data.chr_max_change.end(), [](int x) { return x == 0; });
-        if(all_zero){
+        if(!use_chr){
+            const int normal = input_property.is_total ? 0 : NO_CHANGE_HAPLOTYPE;
+            sample_change_chr.assign(input_property.Ns, vector<int>(NUM_CHR, normal));
+            input_data.chr_max_change.assign(input_property.Ns, 0);
+        }else if(all_zero){
             sample_change_chr.clear();
             if(input_property.is_total){
-                get_chr_change(input_data.sample_num_wgd, sample_avg_cn, sample_chr_cn, sample_change_chr, input_data.chr_max_change, input_property.max_chr_change_haplotype, debug);
+                get_chr_change(wgd_counts, sample_avg_cn, sample_chr_cn, sample_change_chr, input_data.chr_max_change, input_property.max_chr_change_haplotype, debug);
             }else{
-                get_chr_change_haplotype(input_data.sample_num_wgd, sample_avg_cnA, sample_avg_cnB, sample_chr_cnA, sample_chr_cnB, sample_change_chr, input_data.chr_max_change, input_property.max_chr_change_haplotype, debug);
+                get_chr_change_haplotype(wgd_counts, sample_avg_cnA, sample_avg_cnB, sample_chr_cnA, sample_chr_cnB, sample_change_chr, input_data.chr_max_change, input_property.max_chr_change_haplotype, debug);
             }
         }
  
         all_zero = std::all_of(input_data.site_max_change.begin(), input_data.site_max_change.end(), [](int x) { return x == 0; });        
-        if(all_zero){
+        if(!use_site){
+            input_data.site_max_change.assign(input_property.Ns, 0);
+        }else if(all_zero){
             sample_change_site.clear();
              if(input_property.is_total){
-                get_site_change(input_data.sample_num_wgd, s_info, sample_avg_cn, sample_change_site, input_data.site_max_change, input_property.max_site_change_haplotype, debug);
+                get_site_change(wgd_counts, s_info, sample_avg_cn, sample_change_site, input_data.site_max_change, input_property.max_site_change_haplotype, debug);
             }else{
-                get_site_change_haplotype(input_data.sample_num_wgd, s_info, sample_avg_cnA, sample_avg_cnB, sample_change_site, input_data.site_max_change, input_property.cn_max, input_property.max_site_change_haplotype, debug);
+                get_site_change_haplotype(wgd_counts, s_info, sample_avg_cnA, sample_avg_cnB, sample_change_site, input_data.site_max_change, input_property.cn_max, input_property.max_site_change_haplotype, debug);
             }
         }
        
         cout << "Converting total copy number changes or haplotype-specific copy number states to copy number changes for decomposition model" << endl;
-        cn_to_decomposition(s_info, s_info_change, sample_change_chr, sample_change_site, input_data.sample_num_wgd, input_property, debug);
+        cn_to_decomposition(s_info, s_info_change, sample_change_chr, sample_change_site, wgd_counts, input_property, debug);
     }else{
         cout << "Converting relative copy numbers to copy number changes for decomposition model" << endl;
         rcn_to_decomposition(s_info, s_info_change, sample_change_site, input_data.site_max_change, debug);

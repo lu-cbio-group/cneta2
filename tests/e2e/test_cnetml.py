@@ -145,6 +145,27 @@ def test_leaving_the_invariant_sites_out_scores_the_same(model, data_dir,
     )
 
 
+@pytest.mark.parametrize("is_bin", [0, 1])
+def test_model3_chromosome_only_scores_with_or_without_invariant_sites(
+        is_bin, data_dir, cnetml, run):
+    scores = []
+    for incl_all in (0, 1):
+        result = run([
+            cnetml,
+            *cli.cnetml_score_args(
+                cn_file=data_dir / "tiny-cn.txt.gz",
+                times_file=data_dir / "tiny-rel-times.txt",
+                tree_file=data_dir / "tiny-tree.txt",
+                **{"-d": 3, "--cn_type": 1, "--is_bin": is_bin, "--incl_all": incl_all,
+                   "--chr_gain_rate": 0.001, "--chr_loss_rate": 0.001},
+            ),
+        ]).assert_ok()
+        assert "copy numbers vary within a chromosome" in result.stderr
+        scores.append(parse_scored_logl(result.stdout))
+
+    assert scores[0] == pytest.approx(scores[1], rel=LOGL_TOLERANCE)
+
+
 def test_cn_type_is_required(data_dir, cnetml, run):
     """`--cn_type` decides which event types the model considers, and there is
     no right default. It used to have none and no check either: without it the

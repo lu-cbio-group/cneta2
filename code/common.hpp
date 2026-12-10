@@ -104,6 +104,7 @@ struct INPUT_PROPERTY{
     int is_rcn;
     int is_bin;
     int incl_all;
+    int cn_type = ALL;
 };
 
 // to store decomposition information for an observed copy number, store all values for convenience of access and adaption
