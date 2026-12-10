@@ -1143,7 +1143,7 @@ void do_hill_climbing_NNI(evo_tree& rtree, const map<int, vector<vector<int>>>& 
 
             // update applied NNIs to point to the new tree
             appliedNNIs[0].node1 = &rtree.nodes[appliedNNIs[0].node1->id];
-            appliedNNIs[1].node2 = &rtree.nodes[appliedNNIs[1].node2->id];
+            appliedNNIs[0].node2 = &rtree.nodes[appliedNNIs[0].node2->id];
         }else{
             totalNNIApplied += appliedNNIs.size();
         }
