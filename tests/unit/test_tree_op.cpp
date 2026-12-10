@@ -295,6 +295,20 @@ TEST_CASE("a tree worse than every kept tree changes nothing", "[tree_op]"){
     REQUIRE(kept.order == std::vector<int>{1, 0, 2});
 }
 
+TEST_CASE("the perturbation count starts again only after the best score gains min_gain", "[tree_op]"){
+    double count_start = -100.0;
+
+    // Gains smaller than 0.001 add up until together they reach it.
+    REQUIRE_FALSE(restart_perturbation_count(-99.9996, count_start, 0.001));
+    REQUIRE_FALSE(restart_perturbation_count(-99.9992, count_start, 0.001));
+    REQUIRE(restart_perturbation_count(-99.9989, count_start, 0.001));
+    REQUIRE(count_start == -99.9989);
+
+    // The next gain is measured from the new start.
+    REQUIRE_FALSE(restart_perturbation_count(-99.9985, count_start, 0.001));
+    REQUIRE(count_start == -99.9989);
+}
+
 TEST_CASE("delete_neighbors empties every node, and they can be rebuilt", "[evo_tree]"){
     evo_tree tree = read_tree_info(data_path("tiny-tree.txt"), NS);
     tree.generate_neighbors();

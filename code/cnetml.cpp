@@ -515,6 +515,8 @@ void do_hill_climbing(evo_tree& min_nlnl_tree, int Ns, int Npop, int Ngen, int i
     // }
 
     int count = 0;
+    // best kept score when the count last started
+    double count_start = lnLs3[index3[0]];
     // Perturb trees randomly
     while(count < MAX_PERTURB){
         int i = gsl_rng_uniform_int(r, num2refine);
@@ -547,8 +549,10 @@ void do_hill_climbing(evo_tree& min_nlnl_tree, int Ns, int Npop, int Ngen, int i
         do_hill_climbing_NNI(ttree, vobs, vobs_change, obs_decomp, comps, lnl_type, opt_type, loglh_epsilon, speed_nni);
         ttree.delete_neighbors();
 
-        // Replace the worst kept tree if the new tree is better; start counting again after a new best tree
-        if(replace_worst_kept_tree(trees3, lnLs3, index3, ttree)){
+        // Replace the worst kept tree if the new tree is better; start counting again when
+        // the best score has gained at least loglh_epsilon since the count last started
+        replace_worst_kept_tree(trees3, lnLs3, index3, ttree);
+        if(restart_perturbation_count(lnLs3[index3[0]], count_start, loglh_epsilon)){
           count = 0;
         }
     }

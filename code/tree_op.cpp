@@ -1548,6 +1548,14 @@ bool replace_worst_kept_tree(vector<evo_tree>& trees, vector<double>& scores, ve
     return candidate.score > best_score;
 }
 
+bool restart_perturbation_count(double best_score, double& count_start, double min_gain){
+    if(best_score - count_start < min_gain){
+        return false;
+    }
+    count_start = best_score;
+    return true;
+}
+
 // vector<double> get_blens_from_intervals(evo_tree& rtree, double *x){
 //     vector<double> intervals;
 //     // The estimated value may be nan
