@@ -65,8 +65,10 @@ bool is_valid_NNI(const evo_tree& rtree, const Branch& curBranch){
 
 
 // Get all branches where NNI is feasible, namely all internal branches
-// NNI is only feasible when it does not violate parent-child age constraint
-void get_NNI_branches(const evo_tree& rtree, Branches& nniBranches, Node* node, Node* dad){
+// With cons, NNI is only feasible when it does not violate parent-child age
+// constraint; without cons, branch lengths are free, so the current ages
+// should not rule out a topology
+void get_NNI_branches(const evo_tree& rtree, Branches& nniBranches, int cons, Node* node, Node* dad){
     int debug = 0;
     assert(node != NULL);
 
@@ -76,7 +78,7 @@ void get_NNI_branches(const evo_tree& rtree, Branches& nniBranches, Node* node, 
             Branch curBranch(node, (*it)->node);
             assert((*it)->direction == AWAYFROM_ROOT);  // node is parent
 
-            bool is_valid = is_valid_NNI(rtree, curBranch);
+            bool is_valid = !cons || is_valid_NNI(rtree, curBranch);
 
             if(is_valid){
               if(debug) cout << "Only add NNI branch when tv > tc" << endl;
@@ -85,13 +87,13 @@ void get_NNI_branches(const evo_tree& rtree, Branches& nniBranches, Node* node, 
             }
         }
 
-        get_NNI_branches(rtree, nniBranches, (*it)->node, node);
+        get_NNI_branches(rtree, nniBranches, cons, (*it)->node, node);
     }
 }
 
 
 // Find branches at most "depth" branches away from the tagged branch
-void get_neighbor_inner_branches(const evo_tree& rtree, Node* node, Node* dad, int depth, Branches& surrBranches){
+void get_neighbor_inner_branches(const evo_tree& rtree, Node* node, Node* dad, int depth, Branches& surrBranches, int cons){
     int debug = 0;
 
     if(debug) cout << "Find branches at most " << depth << " branches away from the tagged branch" << endl;
@@ -109,20 +111,20 @@ void get_neighbor_inner_branches(const evo_tree& rtree, Node* node, Node* dad, i
             curBranch.second = tmp;
             }
 
-            bool is_valid = is_valid_NNI(rtree, curBranch);
+            bool is_valid = !cons || is_valid_NNI(rtree, curBranch);
 
             int branchID = pairInteger(node->id, (*it)->node->id);
             if(is_valid && surrBranches.find(branchID) == surrBranches.end())
                 surrBranches.insert(pair<int, Branch>(branchID, curBranch));
 
-            get_neighbor_inner_branches(rtree, (*it)->node, node, depth - 1, surrBranches);
+            get_neighbor_inner_branches(rtree, (*it)->node, node, depth - 1, surrBranches, cons);
         }
     }
 }
 
 
 // Find branches at most two branches away from the tagged branch, used when doing reduced NNI
-void filter_NNI_branches(const evo_tree& rtree, vector<NNIMove>& appliedNNIs, Branches& nniBranches){
+void filter_NNI_branches(const evo_tree& rtree, vector<NNIMove>& appliedNNIs, Branches& nniBranches, int cons){
     int debug = 0;
 
     if(debug){
@@ -134,15 +136,15 @@ void filter_NNI_branches(const evo_tree& rtree, vector<NNIMove>& appliedNNIs, Br
 
         Branch curBranch(it->node1, it->node2);
 
-        if(is_valid_NNI(rtree, curBranch)){
+        if(!cons || is_valid_NNI(rtree, curBranch)){
           int branchID = pairInteger(it->node1->id, it->node2->id);
           if(nniBranches.find(branchID) == nniBranches.end())
               nniBranches.insert(pair<int, Branch>(branchID, curBranch));
         }
 
         // find neighbors of node1 except node2
-        get_neighbor_inner_branches(rtree, it->node1, it->node2, 2, nniBranches);
-        get_neighbor_inner_branches(rtree, it->node2, it->node1, 2, nniBranches);
+        get_neighbor_inner_branches(rtree, it->node1, it->node2, 2, nniBranches, cons);
+        get_neighbor_inner_branches(rtree, it->node2, it->node1, 2, nniBranches, cons);
     }
 }
 
@@ -441,7 +443,7 @@ void do_random_NNIs(evo_tree& rtree, gsl_rng* r, int cons){
 
     while(cntNNI < numRandomNNI){
         nniBranches.clear();
-        get_NNI_branches(rtree, nniBranches, &rtree.nodes[rtree.nleaf], NULL);
+        get_NNI_branches(rtree, nniBranches, cons, &rtree.nodes[rtree.nleaf], NULL);
 
         if(nniBranches.empty()) break;
 
@@ -864,7 +866,7 @@ void do_hill_climbing_NNI(evo_tree& rtree, const map<int, vector<vector<int>>>& 
             if(debug) cout << "Doing reduced NNI search." << endl;
             // speedNNI option: only evaluate NNIs that are 2 branches away from the previously applied NNI
             Branches filteredNNIBranches;
-            filter_NNI_branches(rtree, appliedNNIs, filteredNNIBranches);
+            filter_NNI_branches(rtree, appliedNNIs, filteredNNIBranches, cons);
 
             for(Branches::iterator it = filteredNNIBranches.begin(); it != filteredNNIBranches.end(); it++){
                 Branch curBranch = it->second;
@@ -877,7 +879,7 @@ void do_hill_climbing_NNI(evo_tree& rtree, const map<int, vector<vector<int>>>& 
             }
         }else{
             if(debug) cout << "Doing complete NNI search." << endl;
-            get_NNI_branches(rtree, nniBranches, &rtree.nodes[rtree.nleaf], NULL);
+            get_NNI_branches(rtree, nniBranches, cons, &rtree.nodes[rtree.nleaf], NULL);
         }
 
         if(debug){

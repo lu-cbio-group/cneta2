@@ -102,10 +102,27 @@ TEST_CASE("get_NNI_branches finds the inner branch of the fixture tree", "[nni]"
     tree.generate_neighbors();
 
     Branches branches;
-    get_NNI_branches(tree, branches, &tree.nodes[tree.nleaf], NULL);
+    get_NNI_branches(tree, branches, 1, &tree.nodes[tree.nleaf], NULL);
 
     REQUIRE(branches.size() == 1);
     const Branch& found = branches.begin()->second;
     REQUIRE(found.first->id == U);
     REQUIRE(found.second->id == V);
+}
+
+TEST_CASE("get_NNI_branches checks ages only when branch lengths are constrained", "[nni]"){
+    // With --constrained 0 the branch lengths are free, so the current ages
+    // of v and its sibling should not rule out a topology.
+    evo_tree tree = read_tree_info(data_path("tiny-tree.txt"), NS);
+    tree.nodes[SIBLING].age = tree.nodes[V].age + 1.0;   // fails the age check
+    tree.generate_neighbors();
+
+    Branches constrained;
+    get_NNI_branches(tree, constrained, 1, &tree.nodes[tree.nleaf], NULL);
+    REQUIRE(constrained.empty());
+
+    Branches free_lengths;
+    get_NNI_branches(tree, free_lengths, 0, &tree.nodes[tree.nleaf], NULL);
+    REQUIRE(free_lengths.size() == 1);
+    REQUIRE(free_lengths.begin()->second.second->id == V);
 }
