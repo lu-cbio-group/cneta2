@@ -1607,3 +1607,79 @@ vector<edge> create_edges_from_nodes(const vector<node>& nodes, const vector<dou
   return enew;
 }
 */
+
+
+vector<vector<int>> parse_wgd_shift_samples(const string& s, int Ns){
+    vector<vector<int>> groups;
+    vector<string> fields = split_string(s, ';');
+    // split_string drops an empty field after a final ';'
+    if(fields.size() != (size_t)count(s.begin(), s.end(), ';') + 1){
+        throw runtime_error("Empty group in --wgd_shift_samples '" + s + "'");
+    }
+    for(const string& field : fields){
+        const string context = "--wgd_shift_samples group '" + trim(field) + "'";
+        vector<int> group = parse_int_list(field, ',', context);
+        if(group.empty()){
+            throw runtime_error("Empty group in --wgd_shift_samples '" + s + "'");
+        }
+        set<int> seen;
+        for(int& sample : group){
+            if(sample < 1 || sample > Ns){
+                throw runtime_error("Sample " + to_string(sample) + " in " + context + " is not between 1 and " + to_string(Ns));
+            }
+            if(!seen.insert(sample).second){
+                throw runtime_error("Sample " + to_string(sample) + " is given twice in " + context);
+            }
+            sample -= 1;
+        }
+        groups.push_back(group);
+    }
+    if(groups.empty()){
+        throw runtime_error("No samples in --wgd_shift_samples");
+    }
+    return groups;
+}
+
+
+WGD_SHIFT_GROUPS get_wgd_shift_groups(const evo_tree& tree, const vector<vector<int>>& wgd_samples){
+    // the leaves below each node, the node itself included
+    vector<set<int>> tips(tree.nodes.size());
+    for(int leaf = 0; leaf < tree.nleaf; ++leaf){
+        tips[leaf].insert(leaf);
+        for(int anc : tree.get_ancestral_nodes(leaf)) tips[anc].insert(leaf);
+    }
+
+    WGD_SHIFT_GROUPS res;
+    for(const vector<int>& group : wgd_samples){
+        set<int> want(group.begin(), group.end());
+        // the smallest subtree with all samples of the WGD
+        int wnode = -1;
+        for(int nid = 0; nid < (int)tree.nodes.size(); ++nid){
+            if(!includes(tips[nid].begin(), tips[nid].end(), want.begin(), want.end())) continue;
+            if(wnode < 0 || tips[nid].size() < tips[wnode].size()) wnode = nid;
+        }
+        if(tips[wnode] != want){
+            string given, found;
+            for(int i : want) given += " " + to_string(i + 1);
+            for(int i : tips[wnode]) found += " " + to_string(i + 1);
+            throw runtime_error("Samples" + given + " in --wgd_shift_samples are not one subtree: the smallest subtree with them has samples" + found);
+        }
+        if(find(res.wgd_node.begin(), res.wgd_node.end(), wnode) != res.wgd_node.end()){
+            throw runtime_error("A WGD is given twice in --wgd_shift_samples");
+        }
+        res.wgd_node.push_back(wnode);
+    }
+
+    // an edge uses the highest WGD on or above its start node
+    res.edge_group.assign(tree.edges.size(), -1);
+    for(int eid = 0; eid < (int)tree.edges.size(); ++eid){
+        int start = tree.edges[eid].start;
+        vector<int> path = tree.get_ancestral_nodes(start);
+        path.insert(path.begin(), start);
+        for(int nid : path){
+            auto it = find(res.wgd_node.begin(), res.wgd_node.end(), nid);
+            if(it != res.wgd_node.end()) res.edge_group[eid] = it - res.wgd_node.begin();
+        }
+    }
+    return res;
+}
