@@ -42,8 +42,8 @@
     "cnets_ns3_seed12345_cn_sha256": "19efd3cfc37d55e9a7d452ca6ab043b53e61dd85e4772ff6160828a8c337e642",
     "cnets_ns5_seed12345_cn_sha256": "066e9a4940ec2e45a4bcdf9f0f39a1d90cc07d9f53b74ab0430319edee2df202",
     "hill_climbing_ns5_seed12345": {
-      "neg_logl": 73.0781,
-      "clades": [[1, 2, 3, 4], [1, 2, 3, 4, 5], [1, 2, 3, 4, 5, 6], [1, 2, 4], [1, 4]]
+      "neg_logl": 73.0365,
+      "clades": [[1, 2, 3, 4], [1, 2, 3, 4, 5], [1, 2, 3, 4, 5, 6], [1, 3, 4], [1, 4]]
     }
   }
 }

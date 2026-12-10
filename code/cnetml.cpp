@@ -530,6 +530,20 @@ void do_hill_climbing(evo_tree& min_nlnl_tree, int Ns, int Npop, int Ngen, int i
         do_random_NNIs(ttree, r, cons);
         lnl_type.knodes = get_inodes_bottom_up(ttree, debug);
 
+        // Score the perturbed tree once at its current branch lengths and rates
+        // (the same likelihood as the optimiser's target function, targetFunk).
+        // Hill climbing compares each NNI with this score; the copied tree's
+        // score belongs to the tree before the random NNIs.
+        if(lnl_type.model == DECOMP){
+            if(opt_type.bsr_mode > 0){
+                ttree.score = get_likelihood_change_variable_rate(ttree, vobs_change, obs_decomp, lnl_type, 0);
+            }else{
+                ttree.score = get_likelihood_change(ttree, vobs_change, obs_decomp, lnl_type, 0);
+            }
+        }else{
+            ttree.score = get_likelihood_revised(ttree, vobs, lnl_type);
+        }
+
         do_hill_climbing_NNI(ttree, vobs, vobs_change, obs_decomp, comps, lnl_type, opt_type, loglh_epsilon, speed_nni);
         ttree.delete_neighbors();
 
