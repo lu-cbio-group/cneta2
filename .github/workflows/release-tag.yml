@@ -1,0 +1,37 @@
+name: release-tag
+
+# Runs when a tag starting with "v" is pushed, including a tag created in
+# GitHub's "Draft a new release" form. It checks that the tag is "v" plus the
+# number in VERSION, so that a release is never tagged with a number the
+# programs do not print with --version.
+#
+# A failed check does not remove the tag; it marks the tag's commit with a
+# red cross. Delete the tag, fix VERSION or the tag name, and tag again (see
+# docs/source/developer-guide/releases.md, "Making a release").
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  check-version:
+    name: tag matches VERSION
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      # GITHUB_REF_NAME is the tag name, for example v2.0.0. It is read from
+      # the environment rather than written into the script, so that an
+      # unusual tag name cannot change the command.
+      - name: Compare the tag with VERSION
+        run: |
+          version="$(tr -d '[:space:]' < VERSION)"
+          echo "Tag: ${GITHUB_REF_NAME}"
+          echo "VERSION: ${version}"
+          if [ "${GITHUB_REF_NAME}" != "v${version}" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match VERSION (${version}); expected v${version}."
+            exit 1
+          fi
+          echo "Tag matches VERSION."

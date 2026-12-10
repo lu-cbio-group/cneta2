@@ -62,10 +62,18 @@ of the version string tells later builds apart.
    git tag -a vX.Y.Z -m "CNETA X.Y.Z"
    git push origin vX.Y.Z
    ```
-   (or create the tag in GitHub's "Draft a new release" form, on `main`).
-5. Create a GitHub Release from the tag, click "Generate release notes",
-   and add a line for anything that changes results for the same input
-   and seed.
+   The `release-tag` check (in the Actions tab) then confirms that the tag
+   is `v` plus the number in `VERSION`. If it fails, delete the tag
+   (`git push --delete origin vX.Y.Z`, then `git tag -d vX.Y.Z`), fix
+   `VERSION` or the tag name, and tag again.
+5. Once the check has passed, create a GitHub Release from the existing
+   tag, click "Generate release notes", and add a line for anything that
+   changes results for the same input and seed.
+
+Push the tag before making the release, rather than creating the tag in
+GitHub's "Draft a new release" form: the form publishes the release at
+once, and Zenodo (once connected) archives a published release straight
+away, before the check has run.
 
 ## Results for papers
 
@@ -99,4 +107,3 @@ of the version string tells later builds apart.
 - **Zenodo**: connect the GitHub repository, so that every release is
   archived and gets a DOI, plus one DOI for "all versions"; then follow
   "Keeping the citation data up to date".
-- **A CI check** that a pushed `vX.Y.Z` tag matches `VERSION`.
