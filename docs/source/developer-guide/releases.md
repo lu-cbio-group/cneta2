@@ -51,33 +51,56 @@ of the version string tells later builds apart.
 
 ## Making a release
 
+A **tag** is a name fixed to one commit, for example `v2.0.0`. It marks
+the exact code of that version and never moves. A **GitHub Release** is a
+page made from a tag, with the release notes and the source code to
+download. They are two separate steps:
+
+- Pushing a tag makes no release. GitHub lists the tag under "Tags", and
+  the `release-tag` check compares it with `VERSION`; nothing else happens.
+- A release appears only when someone clicks "Publish release" on GitHub.
+  Zenodo (once connected) reacts to that alone: it archives the code of the
+  release and gives it a DOI. A DOI is permanent, so a published release
+  cannot simply be taken back.
+
+So the steps below make the tag first, let the check confirm it, and only
+then publish the release.
+
 1. Decide the number from the pull requests merged since the last tag
    (`git log --oneline vX.Y.Z..main`, or the preview that "Generate release
    notes" shows): a new feature or any change that alters results means at
    least MINOR; only fixes that change no result mean PATCH.
 2. In one PR, set the number in `VERSION`.
 3. Merge, and wait for CI to pass on `main`.
-4. Tag the merge commit and push the tag:
+4. Bring your local `main` up to date, tag its newest commit, and push the
+   tag:
    ```bash
+   git switch main
+   git pull
    git tag -a vX.Y.Z -m "CNETA X.Y.Z"
    git push origin vX.Y.Z
    ```
-   The `release-tag` check (in the Actions tab) then confirms that the tag
-   is `v` plus the number in `VERSION`. If it fails, delete the tag
+5. Open the repository's Actions tab. The `release-tag` check runs on the
+   tag and takes about a minute. If it fails, delete the tag
    (`git push --delete origin vX.Y.Z`, then `git tag -d vX.Y.Z`), fix
-   `VERSION` or the tag name, and tag again.
-5. Once the check has passed, create a GitHub Release from the existing
-   tag, click "Generate release notes", and add a line for anything that
-   changes results for the same input and seed.
+   `VERSION` (in a PR) or the tag name, and start again at step 3.
+6. Once the check has passed, open Releases on the repository's main page
+   and start a new release ("Draft a new release", or "Create a new
+   release" while there is none). Choose the existing tag `vX.Y.Z`, click
+   "Generate release notes", and add a line for anything that changes
+   results for the same input and seed. "Save draft" publishes nothing, so
+   the notes can be finished later.
+7. Click "Publish release". Zenodo then archives the release and gives it
+   a DOI.
 
-Push the tag before making the release, rather than creating the tag in
-GitHub's "Draft a new release" form: the form publishes the release at
-once, and Zenodo (once connected) archives a published release straight
-away, before the check has run.
+Don't type a new tag name into the release form instead of step 4: the
+form creates that tag only when the release is published, so Zenodo would
+archive the release before the check has run.
 
 ## Results for papers
 
-- Produce them with a released build: `--version` shows no
+- Produce them with a released build: check out the tag
+  (`git switch --detach vX.Y.Z`) and build it. `--version` then shows no
   `-N-g<commit>` part and no `-dirty`.
 - Report the CNETA version and the seeds. Both are in the output files and
   the logs; the run scripts also keep `seed-history.txt`.
