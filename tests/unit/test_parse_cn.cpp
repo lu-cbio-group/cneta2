@@ -888,12 +888,21 @@ TEST_CASE("model 3 decomposition uses only the event types selected by cn_type",
     for(bool is_total : {true, false}){
         CAPTURE(is_total);
         const auto file = write_input("decomp-by-type", regions, is_total);
-        for(int cn_type : {EXCLUDE_SEG, EXCLUDE_CHR, EXCLUDE_WGD, ALL}){
+        for(int cn_type : {ONLY_SEG, EXCLUDE_SEG, EXCLUDE_CHR, EXCLUDE_WGD, ALL}){
             CAPTURE(cn_type);
             const auto segments = convert(file, is_total, cn_type);
             const auto& sample = segments.front().samples.front();
-            CHECK(sample.num_wgd == (cn_type == EXCLUDE_WGD ? 0 : 1));
-            if(cn_type == EXCLUDE_SEG){
+            CHECK(sample.num_wgd == ((cn_type == ONLY_SEG || cn_type == EXCLUDE_WGD) ? 0 : 1));
+            if(cn_type == ONLY_SEG){
+                // Site-level changes only, measured from two copies: chromosome 2,
+                // at 2/2 after the WGD, has two copies more than that.
+                const auto chr2 = std::find_if(segments.begin(), segments.end(),
+                    [](const Segment& segment){ return segment.chr == 2; });
+                REQUIRE(chr2 != segments.end());
+                CHECK(chr2->samples.front().num_wgd == 0);
+                CHECK(chr2->samples.front().chr_change == (is_total ? std::vector<int>{0} : std::vector<int>{0, 0}));
+                CHECK(chr2->samples.front().seg_change == (is_total ? std::vector<int>{2} : std::vector<int>{1, 1}));
+            }else if(cn_type == EXCLUDE_SEG){
                 CHECK(sample.seg_change == (is_total ? std::vector<int>{0} : std::vector<int>{0, 0}));
             }else if(cn_type == EXCLUDE_CHR){
                 CHECK(sample.chr_change == (is_total ? std::vector<int>{0} : std::vector<int>{0, 0}));
@@ -1002,4 +1011,43 @@ TEST_CASE("model 3 conversion recovers segment- and chromosome-level changes and
 
 TEST_CASE("model 3 conversion recovers segment- and chromosome-level changes and two WGDs from haplotype-specific copy numbers", "[parse_cn][decomp][wgd][!shouldfail]"){
     check_conversion(write_input("segment-chr-two-wgd", SEGMENT_CHR_AND_TWO_WGD_INPUT, false), false, expected_changes(TWO_WGD, CHR_AND_TWO_WGD_CHANGES));
+}
+
+TEST_CASE("incl_all 0 lists the normal bins that model 3 cannot score as all-normal sites", "[parse_cn][decomp]"){
+    // Two samples, total copy numbers, four bins: chromosome 1 is gained in
+    // sample 1 (bin 0 at 3 copies, bin 1 at 2 copies after a deletion), and
+    // chromosome 2 is normal everywhere.
+    const std::vector<std::vector<std::vector<int>>> s_info{
+        {{1, 1, 3}, {1, 2, 2}, {2, 3, 2}, {2, 4, 2}},
+        {{1, 1, 2}, {1, 2, 2}, {2, 3, 2}, {2, 4, 2}},
+    };
+    auto change = [](int chr, int site){
+        return CN_CHANGE{.cn_state = 2 + chr + site, .num_wgd = 0, .cn_change_chr = chr, .cn_change_site = site};
+    };
+    const std::vector<std::vector<CN_CHANGE>> s_info_change{
+        {change(1, 0), change(1, -1), change(0, 0), change(0, 0)},
+        {change(0, 0), change(0, 0), change(0, 0), change(0, 0)},
+    };
+    auto first_bins = [](const std::vector<std::vector<int>>& segs){
+        std::vector<int> bins;
+        for(const auto& seg : segs) bins.push_back(seg[1]);
+        return bins;
+    };
+
+    SECTION("bin 1 has a site-level change, and bin 2 carries chromosome 2's chromosome-level term"){
+        std::vector<std::vector<int>> segs{{1, 0, 0, 1, 1}};
+        int num_invar_bins = 3;
+        CHECK(list_left_out_bins_that_change(segs, s_info, s_info_change, 1, 1, num_invar_bins) == 2);
+        CHECK(first_bins(segs) == std::vector<int>{0, 1, 2});
+        CHECK(segs[1] == std::vector<int>{1, 1, 1, 2, 2});
+        CHECK(num_invar_bins == 1);
+    }
+
+    SECTION("without chromosome-level terms only bin 1 is listed"){
+        std::vector<std::vector<int>> segs{{1, 0, 0, 1, 1}};
+        int num_invar_bins = 3;
+        CHECK(list_left_out_bins_that_change(segs, s_info, s_info_change, 1, 0, num_invar_bins) == 1);
+        CHECK(first_bins(segs) == std::vector<int>{0, 1});
+        CHECK(num_invar_bins == 2);
+    }
 }

@@ -97,9 +97,8 @@ These run and report, but do not fail the build. Each marks a real problem in
 the code, not in the test. Remove the marker when the underlying issue is
 fixed — the assertion should then pass as written.
 
-| Where | Issue |
-|---|---|
-| `e2e/test_cnetml.py`, `test_leaving_the_invariant_sites_out_scores_the_same[3]` (`xfail`) | Under model 3, leaving the invariant sites out (`--incl_all 0`) gives a different log-likelihood from listing them (`--incl_all 1`); see #49. |
+None in the end-to-end tests at the moment. The `[!shouldfail]` cases in
+`unit/test_parse_cn.cpp` say in their comments which issue they wait for.
 
 ## Adding a test
 
