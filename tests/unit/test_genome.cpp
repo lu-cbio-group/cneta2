@@ -74,3 +74,18 @@ TEST_CASE("chromosome gains and losses happen per haplotype", "[genome]"){
         CHECK_THAT(rates.types[3], WithinRel((2 * NUM_CHR - 1) * RATE, 1e-12));
     }
 }
+
+
+TEST_CASE("a chromosome can still change while any copy of it is left", "[genome]"){
+    // Losing haplotype A of chromosome 1 empties the first copy, g.chrs[0].
+    // Haplotype B is still there and must keep its gain and loss rates.
+    const std::vector<int> chr_lengths(NUM_CHR, 2);
+    genome g(chr_lengths, NORM_PLOIDY);
+    REQUIRE(generate_chr_loss(g, 0, 0) == 1);
+
+    ChrRates rates = chromosome_rates(g, chr_lengths);
+    CHECK(rates.gain[0] == 0.0);
+    CHECK(rates.loss[0] == 0.0);
+    CHECK(rates.gain[NUM_CHR] == RATE);
+    CHECK(rates.loss[NUM_CHR] == RATE);
+}

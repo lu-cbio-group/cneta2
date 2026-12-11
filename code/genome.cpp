@@ -622,8 +622,21 @@ void update_wgd_rate(genome& g, double& wgd_rate, int cn_max, int debug){
 }
 
 
+// The highest copy number on any copy of chromosome c (0 when every copy has
+// lost its segments). get_max_cn_chr(g, c) looks at one copy only. [changed:
+// the chromosome-level rates used the first copy only, so losing that copy
+// stopped gains and losses of the other haplotype]
+int get_max_cn_chr_all_copies(genome& g, int c, int debug){
+    int max_cn = 0;
+    for(int i = c % NUM_CHR; i < (int)g.chrs.size(); i += NUM_CHR){
+        max_cn = max(max_cn, get_max_cn_chr(g, i, debug));
+    }
+    return max_cn;
+}
+
+
 void update_chr_gain_rate(genome& g, int c, vector<double>& gain_rates, int cn_max, int debug){
-    double max_cn_c = get_max_cn_chr(g, c, debug);
+    double max_cn_c = get_max_cn_chr_all_copies(g, c, debug);
     // double max_snum = get_max_seg_num_chr(g, c);
     // max_cn_c <= 0 -- all segments on chr c have been lost
     if(max_cn_c <= 0 || (max_cn_c + 1) > cn_max){
@@ -636,7 +649,7 @@ void update_chr_gain_rate(genome& g, int c, vector<double>& gain_rates, int cn_m
 
 
 void update_chr_loss_rate(genome& g, int c, vector<double>& loss_rates, int debug){
-    double max_cn_c = get_max_cn_chr(g, c, debug);
+    double max_cn_c = get_max_cn_chr_all_copies(g, c, debug);
     // if(debug){
     //     cout << "loss rate for chr " << c + 1 << " is " << chr_loss_rate << " before update" << endl;
     // }

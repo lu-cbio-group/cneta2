@@ -114,6 +114,8 @@ int get_max_cn_dup_seg(genome& g, int c, int start, int end);
 int get_max_cn_chr_seg(genome& g, int c, int loc, int len);
 // Find the current maximum copy number for one chromosome
 int get_max_cn_chr(genome& g, int c, int debug = 0);
+// The highest copy number on any copy of chromosome c
+int get_max_cn_chr_all_copies(genome& g, int c, int debug = 0);
 // Find the current maximum copy number for the whole genome
 int get_max_cn_genome(genome& g, int debug = 0);
 
