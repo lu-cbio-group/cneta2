@@ -628,7 +628,9 @@ void update_chr_gain_rate(genome& g, int c, vector<double>& gain_rates, int cn_m
     // max_cn_c <= 0 -- all segments on chr c have been lost
     if(max_cn_c <= 0 || (max_cn_c + 1) > cn_max){
     // if(max_cn_c <= 0 || 2 * max_cn_c > cn_max){
+        // both haplotypes of chr c
         gain_rates[c % NUM_CHR] = 0.0;
+        gain_rates[c % NUM_CHR + NUM_CHR] = 0.0;
     }
 }
 
@@ -640,7 +642,9 @@ void update_chr_loss_rate(genome& g, int c, vector<double>& loss_rates, int debu
     // }
     // max_cn_c <= 0 -- all segments on chr c have been lost
     if(max_cn_c <= 0){
+        // both haplotypes of chr c
         loss_rates[c % NUM_CHR] = 0.0;
+        loss_rates[c % NUM_CHR + NUM_CHR] = 0.0;
     }
     // if(debug){
     //     cout << "loss rate for chr " << c + 1 << " is " << chr_loss_rate << " after update" << endl;
@@ -712,9 +716,12 @@ double get_total_rates_haplotype_specific(genome& g, vector<double>& site_dup_ra
 
     double chr_gain_rate = rate_consts[2];
     double chr_loss_rate = rate_consts[3];
-    // create an array to store chromosome gain/loss rates for each chromosome 
-    vector<double> gain_rates(NUM_CHR, chr_gain_rate);      
-    vector<double> loss_rates(NUM_CHR, chr_loss_rate); 
+    // Chromosome gain/loss rates per haplotype: entry chr is haplotype A of chr, entry
+    // chr + NUM_CHR haplotype B, like duplication/deletion per haplotype and like the
+    // chromosome-level chain of cnetml's model 3. [changed: was one rate per chromosome]
+    assert(chr_gain_rates.size() == 2 * NUM_CHR && chr_loss_rates.size() == 2 * NUM_CHR);
+    vector<double> gain_rates(2 * NUM_CHR, chr_gain_rate);
+    vector<double> loss_rates(2 * NUM_CHR, chr_loss_rate);
     double wgd_rate = rate_consts[4];
 
     double dup_rate_all = 0.0;
@@ -769,20 +776,25 @@ double get_total_rates_haplotype_specific(genome& g, vector<double>& site_dup_ra
         double rate_c = accumulate(rates_chr_sites.begin(), rates_chr_sites.end(), 0.0);    // rates for duplication/deletion
         update_chr_gain_rate(g, chr, gain_rates, cn_max, debug);
         update_chr_loss_rate(g, chr, loss_rates, debug);
-        rate_c += loss_rates[chr];
-        rate_c += gain_rates[chr];
+        for(int hap = chr; hap < 2 * NUM_CHR; hap += NUM_CHR){   // haplotypes A and B
+            if(get_copies_of_haplotype(g, hap).empty()){   // no copy of this haplotype left
+                gain_rates[hap] = 0.0;
+                loss_rates[hap] = 0.0;
+            }
+            rate_c += loss_rates[hap];
+            rate_c += gain_rates[hap];
+            chr_gain_rates[hap] = gain_rates[hap];
+            chr_loss_rates[hap] = loss_rates[hap];
+            gain_rate_all += gain_rates[hap];
+            loss_rate_all += loss_rates[hap];
+        }
         rates_chrs[chr] = rate_c;
 
         if(debug){
             cout << "Rate on chr " << chr + 1 << " is " << rate_c << endl;
-            cout << "Chromosome gain rate " << chr_gain_rate << "\tChromosome loss rate " << chr_loss_rate << endl;
+            cout << "Chromosome gain rate " << chr_gain_rate << "\tChromosome loss rate " << chr_loss_rate << " (per haplotype)" << endl;
         }
-
-        chr_gain_rates[chr] = gain_rates[chr];
-        chr_loss_rates[chr] = loss_rates[chr];
-        gain_rate_all += gain_rates[chr];
-        loss_rate_all += loss_rates[chr];
-    } 
+    }
     // assert(i == 4401);
     // Get the total rate of mutation for the current genome (the sum of rates accross sites, chromosomes)
     double rate = accumulate(rates_chrs.begin(), rates_chrs.end(), 0.0);
@@ -854,6 +866,33 @@ double get_total_rates_haplotype_specific(genome& g, vector<double>& site_dup_ra
 
 
     return rate;
+}
+
+
+// The haplotype (0 to 2 * NUM_CHR - 1) whose segments a copy of a chromosome holds,
+// or -1 for an empty copy. A copy only ever holds segments of one haplotype:
+// duplications stay within a copy, and gains and WGDs copy a whole copy.
+int get_haplotype_of_copy(const genome& g, int copy){
+    if(g.chrs[copy].empty()) return -1;
+    return g.chrs[copy][0].chr % (2 * NUM_CHR);
+}
+
+
+// The copies (indices into g.chrs) that hold segments of haplotype hap.
+vector<int> get_copies_of_haplotype(const genome& g, int hap){
+    vector<int> copies;
+    for(int i = hap % NUM_CHR; i < (int)g.chrs.size(); i += NUM_CHR){
+        if(get_haplotype_of_copy(g, i) == hap) copies.push_back(i);
+    }
+    return copies;
+}
+
+
+// A chromosome-level event hits haplotype hap: pick one of its copies at random.
+int select_copy_of_haplotype(const genome& g, int hap, const Rng& rng){
+    vector<int> copies = get_copies_of_haplotype(g, hap);
+    assert(!copies.empty());
+    return copies[rng(copies.size())];
 }
 
 

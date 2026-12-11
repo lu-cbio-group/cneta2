@@ -136,7 +136,7 @@ double get_site_rates(const vector<double>& rate_consts, int model, int stateA, 
 Return the total mutation rate across all sites in the genome, used for randomly selecting a site
 The site is pre-specified at the beginning, denoted by each segment ID
 site_*_rates: duplication/deletion probabilities for all sites on the genome, used for picking a site for duplication/deletion
-chr_*_rates: chromosome gain/loss probabilities for all sites on the genome, used for picking a site for chromosome gain/loss
+chr_*_rates: chromosome gain/loss rates per haplotype (2 * NUM_CHR entries: chr for haplotype A, chr + NUM_CHR for B), used for picking a haplotype for chromosome gain/loss
 type_rates: used for selecting different mutational types
 */
 double get_total_rates_haplotype_specific(genome& g, vector<double>& site_dup_rates, vector<double>& site_del_rates, vector<double>& chr_gain_rates, vector<double>& chr_loss_rates, vector<double>& type_rates, const vector<double>& rate_consts, int model, int cn_max, int debug);
@@ -148,7 +148,13 @@ double get_total_rates_haplotype_specific(genome& g, vector<double>& site_dup_ra
  Used when segment ID starting from 0 for each chromosome
 */
 int site2chr(int site, int& chr, const vector<int>& chr_lengths, int debug);
-// Randomly choose a haplotype of a chromosome, used in generating chromosome gain/loss
+// The haplotype (0 to 2 * NUM_CHR - 1) whose segments a copy of a chromosome holds, -1 if empty
+int get_haplotype_of_copy(const genome& g, int copy);
+// The copies (indices into g.chrs) that hold segments of haplotype hap
+vector<int> get_copies_of_haplotype(const genome& g, int hap);
+// Randomly choose one copy of haplotype hap, used in generating chromosome gain/loss
+int select_copy_of_haplotype(const genome& g, int hap, const Rng& rng);
+// Randomly choose a non-empty copy of a chromosome (no longer used by cnets)
 void select_haplotype(genome& g, int& c, const Rng& rng);
 // Randomly select a haplotype of a chromosome with the chosen segments, used in generating site duplication/deletion
 void select_haplotype_by_seg(genome& g, int& c, int seg_id, const Rng& rng);

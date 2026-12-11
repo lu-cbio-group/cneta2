@@ -492,7 +492,7 @@ vector<mutation> generate_mutation_by_model(gsl_rng* r, genome& g, const int edg
     while(time < blength){
         // The rate is dynamically changing according to the status of each site
         vector<double> site_dup_rates(nsite, 0.0), site_del_rates(nsite, 0.0);
-        vector<double> chr_gain_rates(NUM_CHR, 0.0), chr_loss_rates(NUM_CHR, 0.0);
+        vector<double> chr_gain_rates(2 * NUM_CHR, 0.0), chr_loss_rates(2 * NUM_CHR, 0.0);   // per haplotype
         vector<double> type_rates;  // The rates of each mutation type
 
         if(debug){
@@ -561,18 +561,18 @@ vector<mutation> generate_mutation_by_model(gsl_rng* r, genome& g, const int edg
             if(debug){
                 cout << "deletion of site " << site << ", chr " << c + 1 << " seg " << seg_id + 1 << " location " << loc + 1 << endl;
             }
-        }else if(e == GAIN){   //chr gain
-            c = rchoose(r, chr_gain_rates);
+        }else if(e == GAIN){   //chr gain: pick a haplotype by its rate, then one of its copies
+            int hap = rchoose(r, chr_gain_rates);
             seg_id = -1;
-            select_haplotype(g, c, Rng(r));
+            c = select_copy_of_haplotype(g, hap, Rng(r));
             res = generate_chr_gain(g, c, cn_max, debug);
             if(debug){
                 cout << "chosen chr " << c + 1 << " for gain event" << endl;
             }
-        }else if(e == LOSS){   //chr loss
-            c = rchoose(r, chr_loss_rates);
+        }else if(e == LOSS){   //chr loss: pick a haplotype by its rate, then one of its copies
+            int hap = rchoose(r, chr_loss_rates);
             seg_id = -1;
-            select_haplotype(g, c, Rng(r));
+            c = select_copy_of_haplotype(g, hap, Rng(r));
             res = generate_chr_loss(g, c, debug);
             if(debug){
                 cout << "chosen chr " << c + 1 << " for loss event" << endl;
