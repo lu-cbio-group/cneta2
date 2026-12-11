@@ -85,6 +85,22 @@ def test_different_edge_rates_change_the_reconstruction(asr, edges, tmp_path):
     assert plain_states != varied_states
 
 
+@pytest.mark.parametrize("is_bin, incl_all, what", [
+    (1, 0, "33 merged segments"),
+    (1, 1, "33 merged segments"),
+    (0, 0, "9 variable input sites"),
+    (0, 1, "50 input sites"),
+])
+def test_the_log_says_what_mode_4_reconstructs(asr, is_bin, incl_all, what):
+    """The fixture has 50 sites, 9 of them variable; read as bins they are 33
+    runs, runs of normal bins included. The log must give the count that
+    mode 4 reconstructs. Before, it said "variable sites only" whenever
+    --incl_all was 0, also for bins, where every run is kept."""
+    result, _ = asr(f"bins{is_bin}-all{incl_all}", **{"--is_bin": is_bin, "--incl_all": incl_all})
+    result.assert_ok()
+    assert f"Mode 4 reconstructs ancestral states for {what}" in result.stdout
+
+
 @pytest.mark.parametrize("overrides, message", [
     ({"-d": 2}, "requires model 3"),
     ({"--mode": 3}, "only used with mode=4"),
