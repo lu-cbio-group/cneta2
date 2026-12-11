@@ -452,6 +452,32 @@ def test_shift_edge_search_states_its_parameter_count(is_bin, incl_all, n_sites,
     assert "AICc also counts the 5 shared ones" in result.stdout
 
 
+@pytest.mark.parametrize("is_bin", [0, 1])
+def test_chromosome_only_bic_counts_chromosomes(is_bin, tmp_path, data_dir,
+                                               cnetml, run):
+    """--cn_type 1 (model 3) has no site-level likelihood: each chromosome
+    adds one chromosome-level term, and the tree one WGD term if the data
+    have WGDs (this fixture has none). BIC's sample size counts those
+    terms, so read as sites or as bins the data give the same n. Before,
+    it counted the sites (50) or the merged segments (33)."""
+    n_chromosomes = len({chrom for _, chrom, _, _ in
+                         read_copy_numbers(data_dir / "tiny-cn.txt.gz").rows})
+    result = run([
+        cnetml,
+        *cli.cnetml_score_args(
+            cn_file=data_dir / "tiny-cn.txt.gz",
+            times_file=data_dir / "tiny-rel-times.txt",
+            tree_file=data_dir / "tiny-tree.txt",
+            **{"--mode": 3, "-o": tmp_path / "fixed.txt", "--optim": 1, "--estmu": 0,
+               "--bsr_mode": 3, "--rlc_criterion": 1, "-d": 3, "--cn_type": 1,
+               "--is_bin": is_bin, "--chr_gain_rate": 0.001, "--chr_loss_rate": 0.001},
+        ),
+    ]).assert_ok()
+
+    assert (f"information criteria: n={n_chromosomes} chromosome-level and WGD terms "
+            "in the likelihood") in result.stdout
+
+
 def test_tree_search_writes_edge_rates(tmp_path, tiny_sim: Simulation,
                                        cnetml, run):
     out_file = tmp_path / "MaxL.txt"

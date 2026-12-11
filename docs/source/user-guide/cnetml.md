@@ -106,7 +106,11 @@ Shift-edge search (`--bsr_mode 3`, with `mode` 3)
   overridden with a note, since it would drop the invariant sites. With
   `is_bin 1` (the default) every segment is listed, runs of normal bins
   included, so the sample size is the number of segments and
-  `correct_bias` is 0. The search prints these counts at its start.
+  `correct_bias` is 0. With `-d 3 --cn_type 1` there is no site-level
+  likelihood, so the sample size is the number of chromosome-level terms
+  (one per chromosome) plus one for the WGD term when the data have
+  WGDs, whatever `is_bin` says. The search prints these counts at its
+  start.
 
 Tree search (`tree_search`)
 : - `0` — genetic algorithm. Slow, deprecated.
