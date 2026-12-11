@@ -94,6 +94,14 @@ struct OPT_TYPE{
   // global reference rates, estimate only per-edge multipliers relative to that
   // reference.
   bool estimate_bsr0_first = false;
+  // cnetml --wgd_shift_samples (bsr_mode=0, estmu=1, model 3). Per edge: the WGD whose
+  // multipliers scale the global rates on that edge, -1 if none (0..n_wgd_groups-1).
+  // Empty when the option is not used.
+  string wgd_shift_samples;
+  vector<int> wgd_edge_group;
+  int n_wgd_groups = 0;
+  // Rate types with a WGD multiplier: the rates estimated for cn_type, in the same order.
+  vector<BsrRateSlot> wgd_slots;
 
   // L-BFGS-B stopping and restart settings (cnetml --factr, --max_restarts,
   // --loglh_epsilon; see L_BFGS_B).
@@ -307,6 +315,21 @@ void update_variables_transformed(evo_tree &rtree, double *x, LNL_TYPE &lnl_type
 // for why this guard exists.
 void update_tree_rates(LNL_TYPE &lnl_type, evo_tree &rtree, double *x, int nparams_est, int bsr_mode);
 
+// --wgd_shift_samples: true when the likelihood uses the rates of each edge.
+inline bool uses_edge_rates(const OPT_TYPE& opt_type){
+    return opt_type.bsr_mode > 0 || !opt_type.wgd_edge_group.empty();
+}
+
+// --wgd_shift_samples: position in x of the multiplier of rate type t of WGD k. The
+// multipliers follow the branch parameters and the n_types global rates.
+inline int wgd_var_index(int nparams_est, int n_types, int k, int t){
+    return nparams_est + n_types + k * n_types + t + 1;
+}
+
+// --wgd_shift_samples: the edges below a WGD use the global rates times its multipliers,
+// the other edges the global rates.
+void update_edge_rates_wgd_from_x(evo_tree& rtree, const double* x, int nparams_est, const OPT_TYPE& opt_type);
+
 /**
     the target function which needs to be optimized
     @param x the input vector x
@@ -370,10 +393,11 @@ inline int bsr_mu0_index(int nparams_est, int n_types_per_edge, int n_bsr_edges,
     return nparams_est + n_types_per_edge * n_bsr_edges + t + 1;
 }
 
-inline vector<BsrRateSlot> get_bsr_rate_slots(const evo_tree& rtree, int cn_type){
+// only_positive = false: all rate types of cn_type, in the order update_tree_rates reads them.
+inline vector<BsrRateSlot> get_bsr_rate_slots(const evo_tree& rtree, int cn_type, bool only_positive = true){
     vector<BsrRateSlot> slots;
     auto add = [&](const char* name, double evo_tree::* tr, double RateSet::* ef){
-        if(rtree.*tr > 0) slots.push_back({.name = name, .tree_rate = tr, .edge_field = ef});
+        if(!only_positive || rtree.*tr > 0) slots.push_back({.name = name, .tree_rate = tr, .edge_field = ef});
     };
     switch(cn_type){
         case ONLY_SEG:

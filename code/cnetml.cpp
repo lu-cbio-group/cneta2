@@ -841,14 +841,14 @@ double sum_expected_mutation_counts(const MutationCountBreakdown& c){
     return c.dup + c.del + c.chr_gain + c.chr_loss + c.wgd;
 }
 
-RateSet compute_length_weighted_effective_rates(const evo_tree& tree, int bsr_mode){
+RateSet compute_length_weighted_effective_rates(const evo_tree& tree, bool use_edge_rates){
     double total_blen = 0.0;
     double dup = 0.0;
     double del = 0.0;
     double chr_gain = 0.0;
     double chr_loss = 0.0;
     double wgd = 0.0;
-    bool has_edge_rates = bsr_mode > 0 && (int)tree.edge_rates.size() == (int)tree.edges.size();
+    bool has_edge_rates = use_edge_rates && (int)tree.edge_rates.size() == (int)tree.edges.size();
 
     for(int eid = 0; eid < (int)tree.edges.size(); ++eid){
         double blen = tree.edges[eid].length;
@@ -905,8 +905,8 @@ RateSet global_rateset_from_tree(const evo_tree& tree){
                    tree.chr_gain_rate, tree.chr_loss_rate, tree.wgd_rate);
 }
 
-RateSet rateset_for_edge(const evo_tree& tree, int eid, int bsr_mode){
-    if(bsr_mode > 0 && (int)tree.edge_rates.size() == (int)tree.edges.size())
+RateSet rateset_for_edge(const evo_tree& tree, int eid, bool use_edge_rates){
+    if(use_edge_rates && (int)tree.edge_rates.size() == (int)tree.edges.size())
         return tree.edge_rates[eid];
     return global_rateset_from_tree(tree);
 }
@@ -1049,20 +1049,30 @@ void write_run_summary(ostream& out, const evo_tree& tree, int mode, const LNL_T
     out << "chr_loss_rate_reference\t" << report_double(tree.chr_loss_rate) << "\n";
     out << "wgd_rate_reference\t" << report_double(tree.wgd_rate) << "\n";
 
-    RateSet effective_rates = compute_length_weighted_effective_rates(tree, bsr_mode);
+    RateSet effective_rates = compute_length_weighted_effective_rates(tree, uses_edge_rates(opt_type));
     out << "dup_rate_final_global_weighted\t" << report_double(effective_rates.dup) << "\n";
     out << "del_rate_final_global_weighted\t" << report_double(effective_rates.del) << "\n";
     out << "chr_gain_rate_final_global_weighted\t" << report_double(effective_rates.chr_gain) << "\n";
     out << "chr_loss_rate_final_global_weighted\t" << report_double(effective_rates.chr_loss) << "\n";
     out << "wgd_rate_final_global_weighted\t" << report_double(effective_rates.wgd) << "\n";
 
+    if(!opt_type.wgd_edge_group.empty()){
+        out << "wgd_shift_samples\t" << opt_type.wgd_shift_samples << "\n";
+        out << "n_wgd_multipliers\t" << opt_type.n_wgd_groups * opt_type.wgd_slots.size() << "\n";
+    }
     out << "n_edges\t" << tree.edges.size() << "\n";
     out << "n_leaves\t" << tree.nleaf << "\n";
 }
 
 void write_edge_rate_table(const evo_tree& tree, int num_total_bins, int cn_type, const OPT_TYPE& opt_type, const string& ofile){
     ofstream out(ofile + ".edge_rates.txt");
-    out << "eid\tstart\tend\tlength\tnmut_expected\tdup_expected\tdel_expected\tchr_gain_expected\tchr_loss_expected\twgd_expected\tnmut_observed\tdup_observed\tdel_observed\tchr_gain_observed\tchr_loss_observed\twgd_observed\tdup_rate\tdel_rate\tchr_gain_rate\tchr_loss_rate\twgd_rate\ttotal_rate\tm_shared\tm_dup\tm_del\tm_chr_gain\tm_chr_loss\tm_wgd\tis_shift_edge\tlocal_clock_id\n";
+    out << "eid\tstart\tend\tlength\tnmut_expected\tdup_expected\tdel_expected\tchr_gain_expected\tchr_loss_expected\twgd_expected\tnmut_observed\tdup_observed\tdel_observed\tchr_gain_observed\tchr_loss_observed\twgd_observed\tdup_rate\tdel_rate\tchr_gain_rate\tchr_loss_rate\twgd_rate\ttotal_rate\tm_shared\tm_dup\tm_del\tm_chr_gain\tm_chr_loss\tm_wgd\tis_shift_edge\tlocal_clock_id";
+    // --wgd_shift_samples: the same 6 columns as in the cnets table (--use_wgd_shift 1)
+    const bool wgd_shift = !opt_type.wgd_edge_group.empty();
+    if(wgd_shift){
+        out << "\twgd_m_dup\twgd_m_del\twgd_m_chr_gain\twgd_m_chr_loss\twgd_m_wgd\tis_wgd_shift_edge";
+    }
+    out << "\n";
 
     bool has_edge_rates = opt_type.bsr_mode > 0 && (int)tree.edge_rates.size() == (int)tree.edges.size();
     bool has_opt_rlc = std::isfinite(opt_type.rlc_raw_logL) || std::isfinite(opt_type.rlc_penalized_score);
@@ -1074,7 +1084,7 @@ void write_edge_rate_table(const evo_tree& tree, int num_total_bins, int cn_type
     }
 
     for(int eid = 0; eid < (int)tree.edges.size(); ++eid){
-        RateSet rs = rateset_for_edge(tree, eid, opt_type.bsr_mode);
+        RateSet rs = rateset_for_edge(tree, eid, uses_edge_rates(opt_type));
         double blen = tree.edges[eid].length;
         MutationCountBreakdown expected_counts = compute_expected_mutation_counts_for_edge(rs, blen, cn_type, num_total_bins);
         double nmut_expected = sum_expected_mutation_counts(expected_counts);
@@ -1145,7 +1155,25 @@ void write_edge_rate_table(const evo_tree& tree, int num_total_bins, int cn_type
             << m_chr_loss << "\t"
             << m_wgd << "\t"
             << is_shift_edge << "\t"
-            << local_clock_id << "\n";
+            << local_clock_id;
+        if(wgd_shift){
+            // the edge rates are the global rates times the WGD multipliers; a rate of 0 has multiplier 1
+            int k = opt_type.wgd_edge_group[eid];
+            auto wgd_m = [&](double rate, double global){
+                return (k >= 0 && global > 0.0) ? report_double(rate / global) : string("1");
+            };
+            out << "\t" << wgd_m(rs.dup, tree.dup_rate)
+                << "\t" << wgd_m(rs.del, tree.del_rate)
+                << "\t" << wgd_m(rs.chr_gain, tree.chr_gain_rate)
+                << "\t" << wgd_m(rs.chr_loss, tree.chr_loss_rate)
+                << "\t" << wgd_m(rs.wgd, tree.wgd_rate);
+            // first edges below a WGD: their start node ends the edge with the WGD
+            int start = tree.edges[eid].start;
+            int e_above = tree.nodes[start].isRoot ? -1 : tree.nodes[start].e_in;
+            bool first_below = k >= 0 && e_above >= 0 && opt_type.wgd_edge_group[e_above] < 0;
+            out << "\t" << (first_below ? 1 : 0);
+        }
+        out << "\n";
     }
 }
 
@@ -1357,7 +1385,9 @@ void write_min_nlnl_tree(evo_tree& min_nlnl_tree, int num_total_bins, string ofi
         double lnL = 0.0;
         if(model == DECOMP){
             // lnL = get_likelihood_decomp(min_nlnl_tree, vobs, obs_decomp, comps, lnl_type, debug);
-            lnL = get_likelihood_change(min_nlnl_tree, vobs_change, obs_decomp, lnl_type, debug);
+            lnL = uses_edge_rates(opt_type)
+                ? get_likelihood_change_variable_rate(min_nlnl_tree, vobs_change, obs_decomp, lnl_type, debug)
+                : get_likelihood_change(min_nlnl_tree, vobs_change, obs_decomp, lnl_type, debug);
         }else{
             lnL = get_likelihood_revised(min_nlnl_tree, vobs, lnl_type);
         }
@@ -1366,7 +1396,7 @@ void write_min_nlnl_tree(evo_tree& min_nlnl_tree, int num_total_bins, string ofi
     }
 
     vector<double> mu_all;
-    if(bsr_mode > 0 && (int)min_nlnl_tree.edge_rates.size() == (int)min_nlnl_tree.edges.size()){
+    if(uses_edge_rates(opt_type) && (int)min_nlnl_tree.edge_rates.size() == (int)min_nlnl_tree.edges.size()){
         cout << "[OUTPUT] Using branch-specific edge_rates to compute nmut." << endl;
         for(int i = 0; i < (int)min_nlnl_tree.edges.size(); i++){
             mu_all.push_back(compute_total_mutation_rate_from_rateset(min_nlnl_tree.edge_rates[i], cn_type, num_total_bins));
@@ -1431,6 +1461,72 @@ void write_min_nlnl_tree(evo_tree& min_nlnl_tree, int num_total_bins, string ofi
 
 
 // Given a tree, compute its maximum likelihood
+// --wgd_shift_samples: find the edge with each WGD, print what each WGD changes, and
+// record in opt_type which edges use which multipliers.
+void set_wgd_shift_groups(const evo_tree& tree, const string& wgd_shift_samples, int Ns, int cn_type, const vector<int>& sample_num_wgd, OPT_TYPE& opt_type){
+    vector<vector<int>> samples;
+    WGD_SHIFT_GROUPS groups;
+    try{
+        samples = parse_wgd_shift_samples(wgd_shift_samples, Ns);
+        groups = get_wgd_shift_groups(tree, samples);
+    }catch(const std::exception& e){
+        cerr << "Error: " << e.what() << endl;
+        exit(EXIT_FAILURE);
+    }
+
+    // number the WGDs that have edges below them 0, 1, ...
+    vector<int> fit_id(samples.size(), -1);
+    int n_fit = 0;
+    for(int g = 0; g < (int)samples.size(); ++g){
+        if(find(groups.edge_group.begin(), groups.edge_group.end(), g) != groups.edge_group.end()) fit_id[g] = n_fit++;
+    }
+
+    cout << "\nRate shifts after WGDs (--wgd_shift_samples " << wgd_shift_samples << "):" << endl;
+    for(int g = 0; g < (int)samples.size(); ++g){
+        int wnode = groups.wgd_node[g];
+        int eid = tree.nodes[wnode].e_in;
+        cout << "  WGD " << g + 1 << " (samples";
+        for(int i : samples[g]) cout << " " << i + 1;
+        cout << ") on edge " << eid << " (" << tree.edges[eid].start + 1 << " -> " << tree.edges[eid].end + 1 << "): ";
+        if(fit_id[g] >= 0){
+            cout << "the edges below it use multiplier set " << fit_id[g] + 1 << endl;
+        }else if(tree.nodes[wnode].isLeaf){
+            cout << "terminal branch, no edges below it, no multipliers" << endl;
+        }else{
+            int outer = groups.edge_group[tree.nodes[wnode].e_ot[0]];
+            cout << "below WGD " << outer + 1 << ", whose multipliers the edges below it use" << endl;
+        }
+    }
+
+    // The place of a WGD (here) and the WGD counts of the samples (from the copy numbers
+    // or --meta_file) are two inputs and nothing forces them to agree. Every sample below
+    // a WGD should have at least one. Warn, and fit as usual. cn_type 0 and 3 assume no
+    // WGD in any sample, so there the counts say nothing.
+    if(cn_type != ONLY_SEG && cn_type != EXCLUDE_WGD && !sample_num_wgd.empty()){
+        for(int g = 0; g < (int)samples.size(); ++g){
+            string without;
+            for(int i : samples[g]){
+                if(i < (int)sample_num_wgd.size() && sample_num_wgd[i] == 0) without += " " + to_string(i + 1);
+            }
+            if(!without.empty()){
+                cout << "Warning: WGD " << g + 1 << " is below samples that have no WGD in the data: sample" << without
+                     << " (WGD counts come from the mean copy number, or from --meta_file). The fit goes on." << endl;
+            }
+        }
+    }
+
+    opt_type.wgd_shift_samples = wgd_shift_samples;
+    opt_type.wgd_edge_group.assign(tree.edges.size(), -1);
+    for(int eid = 0; eid < (int)tree.edges.size(); ++eid){
+        int g = groups.edge_group[eid];
+        if(g >= 0) opt_type.wgd_edge_group[eid] = fit_id[g];
+    }
+    opt_type.n_wgd_groups = n_fit;
+    opt_type.wgd_slots = get_bsr_rate_slots(tree, cn_type, false);
+    cout << "  " << n_fit * opt_type.wgd_slots.size() << " WGD multipliers are estimated with the rates" << endl;
+}
+
+
 void maximize_tree_likelihood(evo_tree& tree, int num_total_bins, const string& ofile, const map<int, vector<vector<int>>>& vobs, const map<int, vector<vector<CN_CHANGE>>>& vobs_change, const OBS_DECOMP& obs_decomp, const set<vector<int>>& comps, LNL_TYPE& lnl_type, OPT_TYPE& opt_type, int mode, int optim, double ssize, int debug){
     TimePoint t_max_start = now();
     int outer_iter = 0;
@@ -1687,6 +1783,7 @@ int main(int argc, char** const argv){
     int is_bin, incl_all, is_rcn;
     int infer_marginal_state, infer_joint_state;
     string edge_rate_file;
+    string wgd_shift_samples;  // samples below each WGD, e.g. "3,5;8"
     // double min_asr;
 
     namespace po = boost::program_options;
@@ -1775,6 +1872,7 @@ int main(int argc, char** const argv){
     ("wgd_rate", po::value<double>(&wgd_rate)->default_value(0), "WGD (whole genome doubling) rate")
     ("rlc_search_method", po::value<int>(&rlc_search_method)->default_value(1), "outer search for bsr_mode=3 ML-RLC shift edges (0: exhaustive search over all shift-edge subsets [small trees only], 1: stepwise greedy search [default], 2: genetic algorithm [not yet implemented])")
     ("rlc_criterion", po::value<int>(&rlc_criterion)->default_value(0), "model-selection criterion for bsr_mode=3 ML-RLC shift-edge search (0: AIC, 1: BIC)")
+    ("wgd_shift_samples", po::value<string>(&wgd_shift_samples)->default_value(""), "samples below each WGD, as numbered in the copy number file, separated by commas; WGDs separated by semicolons (e.g. \"3,5;8\"). The branch with a WGD keeps its rates; all branches below it use these rates times one multiplier per rate, estimated with the rates. Needs mode=3, model=3, optim=1, estmu=1 and bsr_mode=0")
     ("estimate_bsr0_first", po::value<int>(&estimate_bsr0_first)->default_value(0), "for bsr_mode>0: 0=skip calibration, estimate the trunk edge's (root -> MRCA) own rate jointly with per-edge multipliers/shifts [default], 1=calibrate bsr0 rates first then estimate per-edge multipliers relative to that reference")
 
     ("verbose", po::value<int>(&debug)->default_value(0), "verbose level (0: default, 1: debug)")
@@ -1836,6 +1934,17 @@ int main(int argc, char** const argv){
     if(rlc_criterion != 0 && rlc_criterion != 1){
         cerr << "Error: unknown rlc_criterion=" << rlc_criterion << " (0: AIC, 1: BIC)." << endl;
         exit(EXIT_FAILURE);
+    }
+    if(wgd_shift_samples != ""){
+        if(mode != 3 || model != DECOMP || optim != 1 || !estmu){
+            cerr << "Error: wgd_shift_samples needs --mode 3, --model 3, --optim 1 and --estmu 1." << endl;
+            exit(EXIT_FAILURE);
+        }
+        // a fixed WGD shift together with the bsr_mode=3 search is not available yet
+        if(bsr_mode != 0){
+            cerr << "Error: wgd_shift_samples is only available with bsr_mode=0." << endl;
+            exit(EXIT_FAILURE);
+        }
     }
     if(edge_rate_file != "" && mode != 4){
         cerr << "Error: edge_rate_file is only used with mode=4 (ancestral state reconstruction)." << endl;
@@ -2167,6 +2276,10 @@ int main(int argc, char** const argv){
         RateSet global_rates(0, tree.dup_rate, tree.del_rate,
                                 tree.chr_gain_rate, tree.chr_loss_rate, tree.wgd_rate);
         tree.init_edge_rates(global_rates);
+
+        if(wgd_shift_samples != ""){
+            set_wgd_shift_groups(tree, wgd_shift_samples, Ns, cn_type, sample_num_wgd, opt_type);
+        }
 
         maximize_tree_likelihood(tree, num_total_bins, ofile, vobs, vobs_change, obs_decomp, comps, lnl_type, opt_type, mode, optim, ssize, debug);
 
