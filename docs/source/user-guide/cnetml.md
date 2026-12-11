@@ -98,13 +98,15 @@ Shift-edge search (`--bsr_mode 3`, with `mode` 3)
   every candidate add the same constant to each and are left out. The
   AICc in the log counts every fitted parameter and is for information
   only. BIC's sample size is the number of sites in the likelihood. The
-  invariant sites are always in it: with `incl_all 1` (the default) each
-  is a site of its own; with `incl_all 0` the likelihood of one all-normal
-  site is multiplied by their number (the bias correction). `correct_bias`
-  follows `incl_all` (0 with `incl_all 1`, 1 with `incl_all 0`); a
-  `--correct_bias 0` given with `incl_all 0` is overridden with a note,
-  since it would drop the invariant sites. The search prints these counts
-  at its start.
+  invariant sites are always in it. With `is_bin 0`: with `incl_all 1`
+  each is a site of its own; with `incl_all 0` the likelihood of one
+  all-normal site is multiplied by their number (the bias correction).
+  `correct_bias` follows `incl_all` (0 with `incl_all 1`, 1 with
+  `incl_all 0`); a `--correct_bias 0` given with `incl_all 0` is
+  overridden with a note, since it would drop the invariant sites. With
+  `is_bin 1` (the default) every segment is listed, runs of normal bins
+  included, so the sample size is the number of segments and
+  `correct_bias` is 0. The search prints these counts at its start.
 
 Tree search (`tree_search`)
 : - `0` — genetic algorithm. Slow, deprecated.
@@ -148,8 +150,9 @@ Mutation types (`cn_type`)
 
   With model 3 and absolute copy numbers, `cn_type 1` uses the
   chromosome-level estimate and warns if copy numbers vary within a
-  chromosome. With `is_bin 0`, it retains all input sites so every
-  observed chromosome is represented. `cn_type 2` measures site changes
+  chromosome. Every chromosome in the input is represented: with
+  `is_bin 0` all input sites are retained, and with `is_bin 1` a
+  chromosome whose bins are all normal is one segment. `cn_type 2` measures site changes
   from the baseline implied by WGD, without a chromosome adjustment.
   `cn_type 3` uses a diploid baseline for chromosome and site changes.
   The diagnostic can still report evidence of WGD with `cn_type 3`.

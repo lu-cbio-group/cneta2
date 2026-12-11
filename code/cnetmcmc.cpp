@@ -2148,7 +2148,7 @@ int main (int argc, char ** const argv) {
             ("max_chr_change_haplotype", po::value<int>(&max_chr_change_haplotype)->default_value(1), "maximum number of chromosome gain/loss allowed for each haplotype, determining the dimension of rate matrix for chromosome gain/loss")
             ("max_site_change_haplotype", po::value<int>(&max_site_change_haplotype)->default_value(2), "maximum number of site duplication/deletion allowed for each haplotype, determining the dimension of rate matrix for site duplication/deletion")
 
-            ("is_bin", po::value<int>(&is_bin)->default_value(1), "whether or not the input copy number is for each bin. If not, the input copy number is read as it is")
+            ("is_bin", po::value<int>(&is_bin)->default_value(1), "whether or not the input copy number is for each bin. If not, the input copy number is read as it is. Or else, each run of consecutive bins with the same copy numbers on a chromosome is merged into one segment, runs of normal bins included, and every segment is scored once (incl_all and correct_bias are then not used)")
             ("incl_all", po::value<int>(&incl_all)->default_value(1), "how the invariant sites (normal copy number in every sample) enter the likelihood, with is_bin 0 (1: each is listed as a site of its own; 0: they are left out of the site list and the likelihood of one all-normal site times their number is added)")
             ("is_total", po::value<int>(&is_total)->default_value(1), "whether or not the input is total copy number")
 
@@ -2170,7 +2170,7 @@ int main (int argc, char ** const argv) {
             ("fix_topology", po::value<int>(&fix_topology)->default_value(0), "whether or not to fix the topology of the tree")
             ("cons", po::value<int>(&cons)->default_value(1), "constraints on branch length (0: none, 1: fixed total time)")
             ("estmu", po::value<int>(&estmu)->default_value(1), "estimation of mutation rate (0: mutation rate fixed to be the given value, 1: estimating mutation rate)")
-            ("correct_bias", po::value<int>(&correct_bias)->default_value(1), "whether to add the likelihood of the invariant sites that the site list leaves out; with is_bin 0 it follows incl_all (0 with incl_all 1, 1 with incl_all 0) and any other value is overridden")
+            ("correct_bias", po::value<int>(&correct_bias)->default_value(1), "whether to add the likelihood of the invariant sites that the site list leaves out; it follows the layout and any other value is overridden: with is_bin 0, 0 with incl_all 1 and 1 with incl_all 0; with is_bin 1, 0 (every segment is listed)")
 
             ("init_tree", po::value<int>(&init_tree)->default_value(0), "method of building inital tree for MCMC sampling (0: Random coalescence tree, 1: Provided tree, 2: Tree with the same topology as the true tree)")
             ("file_itree", po::value<string>(&file_itree)->default_value(""), "path of inital tree for MCMC sampling")
@@ -2276,6 +2276,10 @@ int main (int argc, char ** const argv) {
             cout << "Note: incl_all 0 leaves the invariant sites out of the site list; using correct_bias 1 to add their likelihood back" << endl;
         }
         correct_bias = incl_all ? 0 : 1;
+    }else{
+        // With is_bin 1 every run of identical bins, normal runs included, is a
+        // segment in the site list, so nothing is left out to add back (#49).
+        correct_bias = 0;
     }
 
     // Always MT19937 (GSL's default), named here rather than taken from
@@ -2454,7 +2458,7 @@ int main (int argc, char ** const argv) {
     max_tobs = *max_element(tobs.begin(), tobs.end());
 
     // sites that enter the likelihood, same rule as in cnetml.cpp (unused by the sampler)
-    bool invar_sites_listed = (!is_bin && incl_all);
+    bool invar_sites_listed = (is_bin || incl_all);
     int n_sites_for_ic = Nchar + ((!invar_sites_listed && correct_bias) ? num_invar_bins : 0);
     lnl_type = {.model = model, .cn_max = cn_max, .max_wgd = max_wgd,
                 .max_chr_change_haplotype = max_chr_change_haplotype,
