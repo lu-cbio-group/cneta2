@@ -30,15 +30,19 @@ bool is_valid_NNI(const evo_tree& rtree, const Branch& curBranch);
 
 
 // Get all branches where NNI is feasible, namely all internal branches
-// NNI is only feasible when it does not violate parent-child age constraint
-void get_NNI_branches(const evo_tree& rtree, Branches &nniBranches, Node* node, Node* dad);
+// With cons (node ages fixed by the sampling times), NNI is only feasible when
+// it does not violate the parent-child age constraint (is_valid_NNI);
+// without cons, branch lengths are free and every inner branch is used
+void get_NNI_branches(const evo_tree& rtree, Branches &nniBranches, int cons, Node* node, Node* dad);
 
 // Find branches at most "depth" branches away from the tagged branch
-void get_neighbor_inner_branches(const evo_tree& rtree, Node* node, Node* dad, int depth, Branches &surrBranches);
+// (age check only with cons, as in get_NNI_branches)
+void get_neighbor_inner_branches(const evo_tree& rtree, Node* node, Node* dad, int depth, Branches &surrBranches, int cons);
 
 
 // Find branches at most two branches away from the tagged branch
-void filter_NNI_branches(const evo_tree& rtree, vector<NNIMove> &appliedNNIs, Branches &nniBranches);
+// (age check only with cons, as in get_NNI_branches)
+void filter_NNI_branches(const evo_tree& rtree, vector<NNIMove> &appliedNNIs, Branches &nniBranches, int cons);
 
 
 // Apply one NNI move (adjust branch length to satifisty time constaints when cons is true)

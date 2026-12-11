@@ -598,3 +598,20 @@ def test_wgd_in_data_warns_when_cn_type_has_no_wgd(tmp_path, data_dir, cnetml, r
     result = run([cnetml, *cli.cnetml_score_args(**args, **{"-d": 3, "--cn_type": 3, "--cn_max": 10})])
     assert result.returncode == 0, str(result)
     assert "does not model WGD" in result.stdout
+
+
+@pytest.mark.parametrize("epsilon", ["0", "-0.001", "nan", "inf"])
+def test_loglh_epsilon_must_be_a_positive_number(data_dir, cnetml, run, epsilon):
+    """The search stops refitting a tree, and restarts its perturbation count,
+    only for a gain of at least --loglh_epsilon. With 0 an unchanged score
+    counts as a gain, so the search never stops; it must refuse the value."""
+    result = run([
+        cnetml,
+        *cli.cnetml_score_args(
+            cn_file=data_dir / "tiny-cn.txt.gz",
+            times_file=data_dir / "tiny-rel-times.txt",
+            tree_file=data_dir / "tiny-tree.txt",
+            **{"--loglh_epsilon": epsilon},
+        ),
+    ])
+    assert_clean_rejection(result, mentions="--loglh_epsilon")

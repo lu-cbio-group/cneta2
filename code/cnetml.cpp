@@ -496,7 +496,10 @@ void do_hill_climbing(evo_tree& min_nlnl_tree, int Ns, int Npop, int Ngen, int i
     vector<int> index3(num2refine, 0);
     for(int i = 0; i < num2refine; ++i){
         lnLs3[i] = trees3[i].score;
+        index3[i] = i;
     }
+    // order of the kept trees, best first
+    stable_sort(index3.begin(), index3.end(), [&](int i, int j){ return lnLs3[i] > lnLs3[j]; });
 
     cout << "\nNumber of trees to refine with stochastic and hill climbing NNIs " << num2refine << endl;
     if(debug){
@@ -512,6 +515,8 @@ void do_hill_climbing(evo_tree& min_nlnl_tree, int Ns, int Npop, int Ngen, int i
     // }
 
     int count = 0;
+    // best kept score when the count last started
+    double count_start = lnLs3[index3[0]];
     // Perturb trees randomly
     while(count < MAX_PERTURB){
         int i = gsl_rng_uniform_int(r, num2refine);
@@ -527,26 +532,28 @@ void do_hill_climbing(evo_tree& min_nlnl_tree, int Ns, int Npop, int Ngen, int i
         do_random_NNIs(ttree, r, cons);
         lnl_type.knodes = get_inodes_bottom_up(ttree, debug);
 
+        // Score the perturbed tree once at its current branch lengths and rates
+        // (the same likelihood as the optimiser's target function, targetFunk).
+        // Hill climbing compares each NNI with this score; the copied tree's
+        // score belongs to the tree before the random NNIs.
+        if(lnl_type.model == DECOMP){
+            if(opt_type.bsr_mode > 0){
+                ttree.score = get_likelihood_change_variable_rate(ttree, vobs_change, obs_decomp, lnl_type, 0);
+            }else{
+                ttree.score = get_likelihood_change(ttree, vobs_change, obs_decomp, lnl_type, 0);
+            }
+        }else{
+            ttree.score = get_likelihood_revised(ttree, vobs, lnl_type);
+        }
+
         do_hill_climbing_NNI(ttree, vobs, vobs_change, obs_decomp, comps, lnl_type, opt_type, loglh_epsilon, speed_nni);
         ttree.delete_neighbors();
 
-        // evo_tree btree = find_best_trees(trees3, lnLs3, index3, 1)[0];
-        // assert(btree.score == lnLs3[index3[0]]);
-
-        double idx_worst = index3[index3.size() - 1];
-        double max_lnl = lnLs3[index3[0]];
-        double min_lnl = lnLs3[idx_worst];
-
-        // Replace the worst tree
-        if(ttree.score > max_lnl){  // better than best tree in C
-          trees3[index3[idx_worst]] = ttree;
-          lnLs3[index3[idx_worst]] = ttree.score;
+        // Replace the worst kept tree if the new tree is better; start counting again when
+        // the best score has gained at least loglh_epsilon since the count last started
+        replace_worst_kept_tree(trees3, lnLs3, index3, ttree);
+        if(restart_perturbation_count(lnLs3[index3[0]], count_start, loglh_epsilon)){
           count = 0;
-        }else{
-          if(ttree.score > min_lnl){ // better than worst tree in C
-            trees3[index3[idx_worst]] = ttree;
-            lnLs3[index3[idx_worst]] = ttree.score;
-          }
         }
     }
 
@@ -1835,6 +1842,13 @@ int main(int argc, char** const argv){
     // [2026-07-21 added]
     if(rlc_criterion != 0 && rlc_criterion != 1){
         cerr << "Error: unknown rlc_criterion=" << rlc_criterion << " (0: AIC, 1: BIC)." << endl;
+        exit(EXIT_FAILURE);
+    }
+    // The search stops refitting, and stops perturbing, once a step gains less
+    // than loglh_epsilon. With 0 an unchanged score counts as a gain, so neither
+    // would ever stop; a negative, infinite or nan value is no tolerance either.
+    if(!std::isfinite(loglh_epsilon) || loglh_epsilon <= 0){
+        cerr << "Error: --loglh_epsilon must be a finite number greater than 0; got " << loglh_epsilon << "." << endl;
         exit(EXIT_FAILURE);
     }
     if(edge_rate_file != "" && mode != 4){

@@ -140,6 +140,42 @@ TEST_CASE("pick_best_improving returns -1 when nothing improves on the baseline"
     REQUIRE(best == -1);
 }
 
+// optimize_until repeats an optimiser step (in the tree search: a fit of all
+// branch lengths) until the score reaches a target. The steps here are
+// made-up sequences of scores, so no likelihood is computed.
+
+TEST_CASE("optimize_until stops when a step no longer gains, even below the target", "[optimization]"){
+    // A converged fit returns the same score every time, here 2e-13 below the
+    // target (a rounding difference seen in a real search). Before, the loop
+    // repeated the fit for ever.
+    int calls = 0;
+    auto step = [&](){ ++calls; return -1949.4073878340937; };
+
+    double score = optimize_until(step, -1e30, -1949.4073878340935, 0.001);
+
+    REQUIRE(score == -1949.4073878340937);
+    REQUIRE(calls == 2);
+}
+
+TEST_CASE("optimize_until repeats the step while it gains, until the target is reached", "[optimization]"){
+    std::vector<double> scores{-20.0, -15.0, -11.0, -9.5, -9.0};
+    int calls = 0;
+    auto step = [&](){ return scores[calls++]; };
+
+    double score = optimize_until(step, -1e30, -10.0, 0.001);
+
+    REQUIRE(score == -9.5);
+    REQUIRE(calls == 4);
+}
+
+TEST_CASE("optimize_until does not run the step when the score already reaches the target", "[optimization]"){
+    int calls = 0;
+    auto step = [&](){ ++calls; return 0.0; };
+
+    REQUIRE(optimize_until(step, -5.0, -6.0, 0.001) == -5.0);
+    REQUIRE(calls == 0);
+}
+
 TEST_CASE("pick_best_improving decides whether the trunk edge is picked as a shift edge",
           "[optimization]"){
     // Mirrors the forward-selection call inside stepwise_search_shift_edges:

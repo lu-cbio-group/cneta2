@@ -237,6 +237,18 @@ vector<int> get_inodes_bottom_up(evo_tree& tree, int debug);
 void print_branch_lengths(const vector<double>& blens);
 
 
+// Keep the best trees found so far during tree search.
+// order holds the indices of trees, best score first.
+// A candidate that scores better than the worst kept tree replaces it, and order is updated.
+// Returns true when the candidate also scores better than the best kept tree.
+bool replace_worst_kept_tree(vector<evo_tree>& trees, vector<double>& scores, vector<int>& order, const evo_tree& candidate);
+
+// The perturbation stage stops after a number of attempts without a better best tree.
+// Returns true when that count should start again: the best score has gained at least
+// min_gain since the count last started. count_start is then set to best_score.
+bool restart_perturbation_count(double best_score, double& count_start, double min_gain);
+
+
 // vector<double> get_blens_from_intervals(evo_tree& rtree, double *x){
 //     vector<double> intervals;
 //     // The estimated value may be nan
