@@ -753,13 +753,15 @@ LNL_TYPE& lnl_type, int my_iterations, double tolerance){
     }
 
     int model = lnl_type.model;
-    double tree_lh = rtree.score;
-
-    // if(model == DECOMP){
-    //     tree_lh = get_likelihood_decomp(rtree, vobs, obs_decomp, comps, lnl_type);
-    // }else{
-    //     tree_lh = get_likelihood_revised(rtree, vobs, lnl_type);
-    // }
+    // Score the tree as it stands. rtree.score is not enough: after NNIs it
+    // still holds the score of the tree before them, and the check below
+    // compares the fitted tree with this starting score.
+    double tree_lh;
+    if(model == DECOMP){
+        tree_lh = get_likelihood_change(rtree, vobs_change, obs_decomp, lnl_type, 0);  // debug = 0
+    }else{
+        tree_lh = get_likelihood_revised(rtree, vobs, lnl_type);
+    }
     if(debug){
         cout << "Initial tree log-likelihood: " << tree_lh << endl;
     }
