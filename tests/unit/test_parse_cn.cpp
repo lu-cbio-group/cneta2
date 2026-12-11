@@ -325,13 +325,13 @@ struct Segment {
     std::vector<Decomposition> samples;
 };
 
-std::vector<Segment> convert(const std::string& cn_file, bool is_total){
+std::vector<Segment> convert(const std::string& cn_file, bool is_total, int cn_type = ALL){
     // Ns, cn_max, max_wgd, max_chr_change_haplotype, max_site_change_haplotype,
     // model, is_total, is_rcn, is_bin, incl_all -- cnetml's defaults otherwise.
     const INPUT_PROPERTY property{.Ns = NS, .cn_max = CN_MAX, .max_wgd = 2,
                                  .max_chr_change_haplotype = 1, .max_site_change_haplotype = 2,
                                  .model = DECOMP, .is_total = is_total ? 1 : 0, .is_rcn = 0,
-                                 .is_bin = 1, .incl_all = 1};
+                                 .is_bin = 1, .incl_all = 1, .cn_type = cn_type};
     INPUT_DATA input{.num_invar_bins = 0, .num_total_bins = 0, .seg_size = 0,
                      .sample_num_wgd = {}, .chr_max_change = {}, .site_max_change = {}};
     std::map<int, std::vector<std::vector<int>>> data;
@@ -881,6 +881,35 @@ const std::vector<Region> SEGMENT_CHR_AND_TWO_WGD_INPUT = [](){
 
 TEST_CASE("model 3 conversion recovers segment-only changes from total copy numbers", "[parse_cn][decomp]"){
     check_conversion(write_input("segment-only", SEGMENT_ONLY_INPUT, true), true, without_wgd({}));
+}
+
+TEST_CASE("model 3 decomposition uses only the event types selected by cn_type", "[parse_cn][decomp]"){
+    const std::vector<Region> regions = after_wgd(1, {whole_chr(1, 1, 4, 2), {1, 1, 3, 3, 3, 2}});
+    for(bool is_total : {true, false}){
+        CAPTURE(is_total);
+        const auto file = write_input("decomp-by-type", regions, is_total);
+        for(int cn_type : {EXCLUDE_SEG, EXCLUDE_CHR, EXCLUDE_WGD, ALL}){
+            CAPTURE(cn_type);
+            const auto segments = convert(file, is_total, cn_type);
+            const auto& sample = segments.front().samples.front();
+            CHECK(sample.num_wgd == (cn_type == EXCLUDE_WGD ? 0 : 1));
+            if(cn_type == EXCLUDE_SEG){
+                CHECK(sample.seg_change == (is_total ? std::vector<int>{0} : std::vector<int>{0, 0}));
+            }else if(cn_type == EXCLUDE_CHR){
+                CHECK(sample.chr_change == (is_total ? std::vector<int>{0} : std::vector<int>{0, 0}));
+                CHECK(sample.seg_change == (is_total ? std::vector<int>{1} : std::vector<int>{1, 0}));
+            }else if(cn_type == EXCLUDE_WGD){
+                CHECK_FALSE(sample.chr_tagged);
+                // Both copies on each haplotype of chromosome 2 are now explained
+                // by chromosome gains from the diploid baseline.
+                const auto chr2 = std::find_if(segments.begin(), segments.end(),
+                    [](const Segment& segment){ return segment.chr == 2; });
+                REQUIRE(chr2 != segments.end());
+                CHECK(chr2->samples.front().chr_change == (is_total ? std::vector<int>{2} : std::vector<int>{1, 1}));
+                CHECK(chr2->samples.front().seg_change == (is_total ? std::vector<int>{0} : std::vector<int>{0, 0}));
+            }
+        }
+    }
 }
 
 TEST_CASE("model 3 conversion recovers segment-only changes from haplotype-specific copy numbers", "[parse_cn][decomp]"){

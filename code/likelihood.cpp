@@ -1822,7 +1822,7 @@ double get_likelihood_change(evo_tree& rtree, const map<int, vector<vector<CN_CH
     double logL = get_likelihood_chr_change(rtree, vobs_change, pmat_decomp, dim_decomp, lnl_type, debug);
 
     if(debug) cout << "Final likelihood before correcting acquisition bias: " << logL << endl;
-    if(lnl_type.correct_bias){
+    if(lnl_type.correct_bias && dim_decomp.dim_seg > 0){
         if(debug) cout << "Correcting for the skip of invariant sites" << endl;          
         vector<vector<double>> lnl_table_seg;
         CN_CHANGE invariant{.cn_state = 2, .num_wgd = 0, .cn_change_chr = 0, .cn_change_site = 0};   // real copy number change for total CN
@@ -1931,7 +1931,7 @@ double get_likelihood_change_variable_rate(evo_tree& rtree, const map<int, vecto
     double logL = get_likelihood_chr_change_variable(rtree, vobs_change, pmat_decomp, dim_decomp, lnl_type, debug);
 
     if(debug) cout << "Final likelihood before correcting acquisition bias: " << logL << endl;
-    if(lnl_type.correct_bias){
+    if(lnl_type.correct_bias && dim_decomp.dim_seg > 0){
         if(debug) cout << "Correcting for the skip of invariant sites" << endl;
 
         CN_CHANGE invariant{.cn_state = 2, .num_wgd = 0, .cn_change_chr = 0, .cn_change_site = 0};
