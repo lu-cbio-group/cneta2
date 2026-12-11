@@ -6,6 +6,7 @@
 // instead, the difference is 0 and the branch is never used by tree search.
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <cmath>
 #include <string>
@@ -66,7 +67,11 @@ TEST_CASE("save and restore keep each branch length on its own edge after an NNI
     // An NNI moves neighbours together with their old edge IDs, so after it a
     // neighbour's ID can name another edge. Hill climbing saves the branch
     // lengths before trying several NNIs and restores them if the tree got
-    // worse; the lengths must come back on the same edges.
+    // worse; the lengths must come back on the same edges. With --constrained 1
+    // the NNI sets the new lengths on both the edges and the neighbours; with
+    // --constrained 0 the neighbours keep their old lengths until the next fit.
+    const int cons = GENERATE(1, 0);
+    INFO("constrained " << cons);
     evo_tree tree = read_tree_info(data_path("tiny-tree.txt"), NS);
     tree.generate_neighbors();
 
@@ -77,7 +82,7 @@ TEST_CASE("save and restore keep each branch length on its own edge after an NNI
     move.node2 = &tree.nodes[V];
     move.node1Nei_it = tree.nodes[U].findNeighborIt(&tree.nodes[SIBLING]);
     move.node2Nei_it = tree.nodes[V].findNeighborIt(&tree.nodes[A]);
-    do_one_NNI(tree, move, 1);
+    do_one_NNI(tree, move, cons);
 
     // The two edges the NNI changed have different lengths, so a swap shows.
     const int e_ua = tree.get_edge_id(U, A);

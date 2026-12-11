@@ -1230,7 +1230,9 @@ bool is_tree_valid(evo_tree& rtree, const double max_tobs, int age, int cons){
 // Assume lenvec is the size of all branches, indexed by edge ID.
 // The index is the edge that joins the two nodes, not the neighbour's own ID:
 // an NNI moves neighbours together with their old IDs, so after an NNI a
-// neighbour's ID can name another edge.
+// neighbour's ID can name another edge. The length is read from the edge too:
+// with --constrained 0 an NNI also moves the neighbours' old lengths, so a
+// neighbour can hold the length of another edge until the next fit.
 void save_branch_lengths(evo_tree& rtree, DoubleVector &lenvec, int startid, Node* node, Node* dad) {
     int debug = 0;
 
@@ -1257,7 +1259,8 @@ void save_branch_lengths(evo_tree& rtree, DoubleVector &lenvec, int startid, Nod
 
     FOR_NEIGHBOR_IT(node, dad, it){
         // cout << " neighbor " <<  (*it)->id + 1 << " with length " <<  (*it)->length << endl;
-        (*it)->getLength(lenvec, rtree.get_edge_id(node->id, (*it)->node->id));
+        int eid = rtree.get_edge_id(node->id, (*it)->node->id);
+        lenvec[eid] = rtree.edges[eid].length;
         // cout  << " length of neighbor " << (*it)->id + 1 << " is " << lenvec[(*it)->id] << endl;
     	save_branch_lengths(rtree, lenvec, startid, (Node* )(*it)->node, node);
     }
