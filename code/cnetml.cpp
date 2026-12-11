@@ -1844,6 +1844,13 @@ int main(int argc, char** const argv){
         cerr << "Error: unknown rlc_criterion=" << rlc_criterion << " (0: AIC, 1: BIC)." << endl;
         exit(EXIT_FAILURE);
     }
+    // The search stops refitting, and stops perturbing, once a step gains less
+    // than loglh_epsilon. With 0 an unchanged score counts as a gain, so neither
+    // would ever stop; a negative, infinite or nan value is no tolerance either.
+    if(!std::isfinite(loglh_epsilon) || loglh_epsilon <= 0){
+        cerr << "Error: --loglh_epsilon must be a finite number greater than 0; got " << loglh_epsilon << "." << endl;
+        exit(EXIT_FAILURE);
+    }
     if(edge_rate_file != "" && mode != 4){
         cerr << "Error: edge_rate_file is only used with mode=4 (ancestral state reconstruction)." << endl;
         exit(EXIT_FAILURE);
