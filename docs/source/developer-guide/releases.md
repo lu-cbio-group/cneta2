@@ -71,15 +71,22 @@ then publish the release.
    notes" shows): a new feature or any change that alters results means at
    least MINOR; only fixes that change no result mean PATCH.
 2. In one PR, set the number in `VERSION`.
-3. Merge, and wait for CI to pass on `main`.
-4. Bring your local `main` up to date, tag its newest commit, and push the
-   tag:
+3. Merge, and wait for CI to pass on `main`. Then note the commit it
+   tested: in the repository's Actions tab, choose the `ci` workflow, open
+   the newest run on `main` with a green tick, and copy the commit ID shown
+   at the top of the run (seven characters, for example `1a2b3c4`).
+4. Tag exactly that commit and push the tag:
    ```bash
-   git switch main
-   git pull
-   git tag -a vX.Y.Z -m "CNETA X.Y.Z"
+   git fetch origin
+   git show --no-patch 1a2b3c4
+   git tag -a vX.Y.Z 1a2b3c4 -m "CNETA X.Y.Z"
    git push origin vX.Y.Z
    ```
+   `git fetch` copies the commit to your computer; `git show` prints its
+   message, so you can check it is the merge you expect. Tag the commit ID,
+   not your local `main`: your `main` can hold a commit that CI never tested
+   (`git pull` still says "Already up to date"), and `main` on GitHub may
+   have moved on since the run.
 5. Open the repository's Actions tab. The `release-tag` check runs on the
    tag and takes about a minute. If it fails, delete the tag
    (`git push --delete origin vX.Y.Z`, then `git tag -d vX.Y.Z`), fix
