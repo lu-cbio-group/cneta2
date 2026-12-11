@@ -1080,16 +1080,16 @@ void do_hill_climbing_NNI(evo_tree& rtree, const map<int, vector<vector<int>>>& 
                     cout << "Newick String for current tree after applying best NNI is " << rtree.make_newick() << endl;
                 }
 
-                // refit until the tree scores within 0.1 of the best NNI's score, or stops gaining
+                // curScore is still the score of the discarded batch, so refit at least
+                // once; repeat until the tree scores within 0.1 of the best NNI's score,
+                // or stops gaining
                 double best_nni_score = appliedNNIs.at(0).newloglh;
-                if(curScore <= best_nni_score - 0.1){
-                    if(debug) cout << "global optimization after reduced NNI of size 1" << endl;
-                    curScore = optimize_until([&](){ return refit(best_nni_score); }, -MAX_NLNL, best_nni_score - 0.1, loglh_epsilon);
-                    if(debug){
-                        cout << "current score " << curScore << ", best NNI score " << best_nni_score << endl;
-                        cout << "Current estimation of mutation rates are: " << endl;
-                        rtree.print_mutation_rates(lnl_type.model, lnl_type.cn_type);
-                    }
+                if(debug) cout << "global optimization after reduced NNI of size 1" << endl;
+                curScore = optimize_until([&](){ return refit(best_nni_score); }, -MAX_NLNL, best_nni_score - 0.1, loglh_epsilon);
+                if(debug){
+                    cout << "current score " << curScore << ", best NNI score " << best_nni_score << endl;
+                    cout << "Current estimation of mutation rates are: " << endl;
+                    rtree.print_mutation_rates(lnl_type.model, lnl_type.cn_type);
                 }
                 // assert(curScore > appliedNNIs.at(0).newloglh - 0.1);
             }else{
