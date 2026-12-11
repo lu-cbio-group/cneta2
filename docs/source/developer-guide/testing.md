@@ -61,7 +61,11 @@ Workflows live in `.github/workflows/`. Currently:
 : builds the project and runs the unit and end-to-end tests on
   `ubuntu-latest` and `macos-latest`.
 
-Both run on pull requests into `main` and on pushes to `main` — not on every
+`release-tag.yml`
+: runs when a tag starting with `v` is pushed and checks that the tag is
+  `v` plus the number in `VERSION` (see [Versions and releases](releases.md)).
+
+`docs.yml` and `ci.yml` run on pull requests into `main` and on pushes to `main` — not on every
 pushed commit, so work-in-progress on a branch with no open pull request
 costs nothing. Both can also be triggered by hand from the Actions tab
 (`workflow_dispatch`).

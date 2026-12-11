@@ -1,0 +1,36 @@
+name: release-tag
+
+# Runs when a tag starting with "v" is pushed, including a tag created in
+# GitHub's "Draft a new release" form. It checks that the tag is "v" plus the
+# number in VERSION, so that a release is never tagged with a number the
+# programs do not print with --version.
+#
+# A failed check does not remove the tag; it marks the tag's commit with a
+# red cross. Delete the tag, fix VERSION or the tag name, and tag again (see
+# docs/source/developer-guide/releases.md, "Making a release").
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  check-version:
+    name: tag matches VERSION
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      # GITHUB_REF_NAME is the tag name, for example v2.0.0. It is read from
+      # the environment rather than written into the script, so that an
+      # unusual tag name cannot change the command. VERSION is read by the
+      # same CMake script as in the build, so a VERSION the build would
+      # refuse cannot pass here.
+      - name: Compare the tag with VERSION
+        run: |
+          echo "Tag: ${GITHUB_REF_NAME}"
+          if ! cmake -D "CNETA_CHECK_TAG=${GITHUB_REF_NAME}" -P code/cmake/read-version.cmake; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match VERSION, or VERSION is not MAJOR.MINOR.PATCH; the CMake message above says which."
+            exit 1
+          fi
