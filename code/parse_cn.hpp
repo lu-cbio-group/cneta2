@@ -314,6 +314,22 @@ vector<vector<int>> get_invar_segs(const vector<vector<vector<int>>>& s_info, in
 vector<vector<int>> get_all_segs(const vector<vector<vector<int>>>& s_info, int Ns, int num_total_bins, int& num_invar_bins, int incl_all, int is_total = 1, int debug = 0);
 
 /**
+ * @brief With --incl_all 0 under model 3, list again the left-out bins that the
+ * likelihood cannot score as one all-normal site: a bin whose site-level change is
+ * not normal in every sample (a normal copy number on a chromosome with a
+ * chromosome-level change), and, if keep_chr_terms, the first bin of a chromosome
+ * with no listed bin, which carries that chromosome's chromosome-level term.
+ * @param segs The one-bin segments of the variable bins; the bins listed again are added, in bin order.
+ * @param s_info Copy numbers for each sample, in the format [chr, sid, cn].
+ * @param s_info_change The copy number changes of every bin, per sample, after the split.
+ * @param is_total 1 for total copy number (normal change 0), 0 for haplotype-specific states (normal change NO_CHANGE_HAPLOTYPE).
+ * @param keep_chr_terms 1 if the likelihood has chromosome-level terms.
+ * @param num_invar_bins Number of left-out bins; lowered by the number listed again.
+ * @return The number of bins listed again.
+ */
+int list_left_out_bins_that_change(vector<vector<int>>& segs, const vector<vector<vector<int>>>& s_info, const vector<vector<CN_CHANGE>>& s_info_change, int is_total, int keep_chr_terms, int& num_invar_bins);
+
+/**
  * @brief Read the input copy number file and merge bins into segments if specified
  * @param s_info Output parameter to store copy number information for each sample.
  * @param segs Output parameter to store segment information.

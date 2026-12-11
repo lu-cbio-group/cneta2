@@ -1012,3 +1012,42 @@ TEST_CASE("model 3 conversion recovers segment- and chromosome-level changes and
 TEST_CASE("model 3 conversion recovers segment- and chromosome-level changes and two WGDs from haplotype-specific copy numbers", "[parse_cn][decomp][wgd][!shouldfail]"){
     check_conversion(write_input("segment-chr-two-wgd", SEGMENT_CHR_AND_TWO_WGD_INPUT, false), false, expected_changes(TWO_WGD, CHR_AND_TWO_WGD_CHANGES));
 }
+
+TEST_CASE("incl_all 0 lists the normal bins that model 3 cannot score as all-normal sites", "[parse_cn][decomp]"){
+    // Two samples, total copy numbers, four bins: chromosome 1 is gained in
+    // sample 1 (bin 0 at 3 copies, bin 1 at 2 copies after a deletion), and
+    // chromosome 2 is normal everywhere.
+    const std::vector<std::vector<std::vector<int>>> s_info{
+        {{1, 1, 3}, {1, 2, 2}, {2, 3, 2}, {2, 4, 2}},
+        {{1, 1, 2}, {1, 2, 2}, {2, 3, 2}, {2, 4, 2}},
+    };
+    auto change = [](int chr, int site){
+        return CN_CHANGE{.cn_state = 2 + chr + site, .num_wgd = 0, .cn_change_chr = chr, .cn_change_site = site};
+    };
+    const std::vector<std::vector<CN_CHANGE>> s_info_change{
+        {change(1, 0), change(1, -1), change(0, 0), change(0, 0)},
+        {change(0, 0), change(0, 0), change(0, 0), change(0, 0)},
+    };
+    auto first_bins = [](const std::vector<std::vector<int>>& segs){
+        std::vector<int> bins;
+        for(const auto& seg : segs) bins.push_back(seg[1]);
+        return bins;
+    };
+
+    SECTION("bin 1 has a site-level change, and bin 2 carries chromosome 2's chromosome-level term"){
+        std::vector<std::vector<int>> segs{{1, 0, 0, 1, 1}};
+        int num_invar_bins = 3;
+        CHECK(list_left_out_bins_that_change(segs, s_info, s_info_change, 1, 1, num_invar_bins) == 2);
+        CHECK(first_bins(segs) == std::vector<int>{0, 1, 2});
+        CHECK(segs[1] == std::vector<int>{1, 1, 1, 2, 2});
+        CHECK(num_invar_bins == 1);
+    }
+
+    SECTION("without chromosome-level terms only bin 1 is listed"){
+        std::vector<std::vector<int>> segs{{1, 0, 0, 1, 1}};
+        int num_invar_bins = 3;
+        CHECK(list_left_out_bins_that_change(segs, s_info, s_info_change, 1, 0, num_invar_bins) == 1);
+        CHECK(first_bins(segs) == std::vector<int>{0, 1});
+        CHECK(num_invar_bins == 2);
+    }
+}

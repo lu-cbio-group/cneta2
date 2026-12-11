@@ -174,7 +174,7 @@ the simulation (`cnets` has no `--cn_type` option).
 | `--is_total` | | 1 | 0 / 1 | Input is total copy number (0 = haplotype-specific) |
 | `--is_rcn` | | 0 | 0 / 1 | Input is relative copy number; if 1, `cn_type` is forced to 0 |
 | `--is_bin` | | 1 | 0 / 1 | Input is given per bin. 1: each run of consecutive bins with the same copy numbers on a chromosome becomes one segment, runs of normal bins included, and every segment is scored once; 0: read as is |
-| `--incl_all` | | 1 | 0 / 1 | With `is_bin=0`: 1 lists every input site, including invariant sites; 0 lists only the variable ones and adds the invariant ones back through `correct_bias`. Not used with `is_bin=1` |
+| `--incl_all` | | 1 | 0 / 1 | With `is_bin=0`: 1 lists every input site, including invariant sites; 0 lists only the variable ones and adds the invariant ones back through `correct_bias`; with `model=3` it also lists the invariant sites that keep a site-level change after the split into chromosome- and site-level changes, and one site of a chromosome with no other site, so 0 and 1 give the same likelihood. Not used with `is_bin=1` |
 
 ### Likelihood computation
 

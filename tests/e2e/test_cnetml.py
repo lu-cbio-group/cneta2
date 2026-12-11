@@ -112,7 +112,7 @@ def test_leaving_the_invariant_sites_out_keeps_the_bias_correction(
 
 
 @pytest.mark.parametrize("model, cn_type", [
-    (2, 0), (3, 0), (3, 2),
+    (2, 0), (3, 0), (3, 2), (3, 3), (3, 4),
 ])
 @pytest.mark.parametrize("cn_file, is_total", [
     ("tiny-cn.txt.gz", 1), ("tiny-haplotype-cn.txt.gz", 0),
@@ -123,9 +123,10 @@ def test_leaving_the_invariant_sites_out_scores_the_same(model, cn_type, cn_file
     """incl_all 1 lists every site; incl_all 0 lists the variable ones and
     adds the likelihood of one all-normal site times the number left out.
     The two layouts describe the same data, so a given tree must score the
-    same under both. Under model 3 with --cn_type 0, a site's change is
-    measured from two copies, so a site with normal copy numbers has no
-    change (#49)."""
+    same under both. Under model 3 a site with normal copy numbers can still
+    have a site-level change once a chromosome-level change is split off, and
+    a chromosome needs one listed site to keep its chromosome-level term;
+    with incl_all 0 such sites are listed too (#49)."""
     scores = {}
     for incl_all in (1, 0):
         result = run([

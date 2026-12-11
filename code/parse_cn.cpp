@@ -1480,6 +1480,37 @@ vector<vector<int>> get_all_segs(const vector<vector<vector<int>>>& s_info, int 
 }
 
 
+int list_left_out_bins_that_change(vector<vector<int>>& segs, const vector<vector<vector<int>>>& s_info, const vector<vector<CN_CHANGE>>& s_info_change, int is_total, int keep_chr_terms, int& num_invar_bins){
+    const int num_total_bins = s_info.empty() ? 0 : s_info[0].size();
+    const int normal = is_total ? 0 : NO_CHANGE_HAPLOTYPE;
+
+    vector<bool> listed(num_total_bins, false);
+    map<int, bool> chr_listed;
+    for(const auto& seg : segs){
+        for(int k = seg[1]; k <= seg[2]; ++k) listed[k] = true;
+        chr_listed[seg[0]] = true;
+    }
+
+    int n_listed = 0;
+    for(int k = 0; k < num_total_bins; ++k){
+        if(listed[k]) continue;
+        const int chr = s_info[0][k][0];
+        const bool site_normal = all_of(s_info_change.begin(), s_info_change.end(),
+            [&](const vector<CN_CHANGE>& sample){ return sample[k].cn_change_site == normal; });
+        const bool chr_term_kept = !keep_chr_terms || chr_listed[chr];
+        if(site_normal && chr_term_kept) continue;
+
+        segs.push_back({chr, k, k, s_info[0][k][1], s_info[0][k][1]});
+        chr_listed[chr] = true;
+        ++n_listed;
+    }
+
+    sort(segs.begin(), segs.end(), [](const vector<int>& a, const vector<int>& b){ return a[1] < b[1]; });
+    num_invar_bins -= n_listed;
+    return n_listed;
+}
+
+
 vector<vector<int>> group_segs(const vector<vector<int>>& segs, const vector<vector<vector<int>>>& s_info, int Ns, int cn_max, int debug){
     vector<vector<int>> ret;
 
@@ -1869,7 +1900,22 @@ void read_data_var_regions_by_chr_change(map<int, vector<vector<int>>>& data_cha
         cout << "Converting relative copy numbers to copy number changes for decomposition model" << endl;
         rcn_to_decomposition(s_info, s_info_change, sample_change_site, input_data.site_max_change, debug);
     }
-    
+
+    // With --incl_all 0 the likelihood scores each left-out bin as one all-normal
+    // site. After the split, a bin with normal copy numbers can still have a
+    // site-level change, and a chromosome with no listed bin would lose its
+    // chromosome-level term; list those bins again, so that both settings of
+    // --incl_all give the same likelihood (#49)
+    if(!input_property.is_bin && !input_property.incl_all){
+        const int cn_type = input_property.cn_type;
+        const int keep_chr_terms = !input_property.is_rcn && (cn_type == EXCLUDE_SEG || cn_type == EXCLUDE_WGD || cn_type == ALL);
+        int n_listed = list_left_out_bins_that_change(segs, s_info, s_info_change, input_property.is_total, keep_chr_terms, input_data.num_invar_bins);
+        if(n_listed > 0){
+            cout << "Listing " << n_listed << " of the left-out normal bins as sites: they have a site-level change after the split into chromosome-level and site-level changes, or carry the chromosome-level term of a chromosome with no other site" << endl;
+        }
+        input_data.seg_size = segs.size();
+    }
+
     group_segs_by_chr_change(segs, s_info_change, data_change, input_property.Ns, input_data.num_total_bins, seg_file, debug);
     
     cout << "=============Reading input copy number change finished==============\n" << endl;
