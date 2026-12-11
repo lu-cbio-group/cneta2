@@ -311,6 +311,30 @@ TEST_CASE("get_wgd_shift_groups: a later WGD in a lineage adds no multipliers", 
     REQUIRE(g.edge_group == std::vector<int>{-1, -1, -1, -1, -1, -1, 1, 1, 1, 1});
 }
 
+TEST_CASE("get_wgd_shift_groups: the outer WGD wins whichever order the groups are given in", "[tree_op]"){
+    evo_tree tree = five_sample_tree();
+
+    // the same two WGDs as above, the outer one first
+    WGD_SHIFT_GROUPS g = get_wgd_shift_groups(tree, {{2, 3, 4}, {3, 4}});
+
+    REQUIRE(g.wgd_node == std::vector<int>{9, 10});
+    REQUIRE(g.edge_group == std::vector<int>{-1, -1, -1, -1, -1, -1, 0, 0, 0, 0});
+}
+
+TEST_CASE("parse_wgd_shift_samples names what is wrong with the text", "[tree_op]"){
+    using Catch::Matchers::ContainsSubstring;
+
+    REQUIRE_THROWS_WITH(parse_wgd_shift_samples("3,6", 5),
+        ContainsSubstring("Sample 6 in --wgd_shift_samples group '3,6' is not between 1 and 5"));
+    REQUIRE_THROWS_WITH(parse_wgd_shift_samples("0,3", 5), ContainsSubstring("Sample 0 in"));
+    REQUIRE_THROWS_WITH(parse_wgd_shift_samples("3,3", 5),
+        ContainsSubstring("Sample 3 is given twice in --wgd_shift_samples group '3,3'"));
+    REQUIRE_THROWS_WITH(parse_wgd_shift_samples("3,4;", 5),
+        ContainsSubstring("Empty group in --wgd_shift_samples '3,4;'"));
+    REQUIRE_THROWS_WITH(parse_wgd_shift_samples("3,a", 5),
+        ContainsSubstring("Invalid integer 'a' in --wgd_shift_samples group '3,a'"));
+}
+
 TEST_CASE("get_wgd_shift_groups: a WGD on a terminal branch has no edges below it", "[tree_op]"){
     evo_tree tree = five_sample_tree();
 
@@ -326,7 +350,9 @@ TEST_CASE("get_wgd_shift_groups: samples that are not one subtree are refused", 
     // the smallest subtree with samples 3 and 4 also has sample 5
     REQUIRE_THROWS_WITH(get_wgd_shift_groups(tree, {{2, 3}}),
         Catch::Matchers::ContainsSubstring("has samples 3 4 5"));
-    REQUIRE_THROWS(get_wgd_shift_groups(tree, {{0, 1}, {1, 0}}));  // same WGD twice
+    // the same WGD twice, with the samples in another order
+    REQUIRE_THROWS_WITH(get_wgd_shift_groups(tree, {{0, 1}, {1, 0}}),
+        Catch::Matchers::ContainsSubstring("A WGD is given twice"));
 }
 
 TEST_CASE("get_wgd_shift_groups: an id that is not a sample of the tree is refused", "[tree_op]"){
