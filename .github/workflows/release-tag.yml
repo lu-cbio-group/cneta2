@@ -24,14 +24,13 @@ jobs:
 
       # GITHUB_REF_NAME is the tag name, for example v2.0.0. It is read from
       # the environment rather than written into the script, so that an
-      # unusual tag name cannot change the command.
+      # unusual tag name cannot change the command. VERSION is read by the
+      # same CMake script as in the build, so a VERSION the build would
+      # refuse cannot pass here.
       - name: Compare the tag with VERSION
         run: |
-          version="$(tr -d '[:space:]' < VERSION)"
           echo "Tag: ${GITHUB_REF_NAME}"
-          echo "VERSION: ${version}"
-          if [ "${GITHUB_REF_NAME}" != "v${version}" ]; then
-            echo "::error::Tag ${GITHUB_REF_NAME} does not match VERSION (${version}); expected v${version}."
+          if ! cmake -D "CNETA_CHECK_TAG=${GITHUB_REF_NAME}" -P code/cmake/read-version.cmake; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match VERSION, or VERSION is not MAJOR.MINOR.PATCH; the CMake message above says which."
             exit 1
           fi
-          echo "Tag matches VERSION."

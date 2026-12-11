@@ -2,12 +2,9 @@ cmake_minimum_required(VERSION 3.16)
 
 # The version lives in one place, the VERSION file at the repository root
 # (MAJOR.MINOR.PATCH, see docs/source/developer-guide/releases.md). The
-# programs print it with --version and write it into their outputs.
-file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/../VERSION" CNETA_VERSION LIMIT_COUNT 1)
-string(STRIP "${CNETA_VERSION}" CNETA_VERSION)
-if(NOT CNETA_VERSION MATCHES "^[0-9]+\\.[0-9]+\\.[0-9]+$")
-    message(FATAL_ERROR "The VERSION file must hold MAJOR.MINOR.PATCH, e.g. 2.1.0; found '${CNETA_VERSION}'")
-endif()
+# programs print it with --version and write it into their outputs. The
+# release-tag check reads it with the same script.
+include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/read-version.cmake")
 project(cneta VERSION ${CNETA_VERSION} LANGUAGES CXX)
 
 # Which commit the build came from, so results produced between releases can
