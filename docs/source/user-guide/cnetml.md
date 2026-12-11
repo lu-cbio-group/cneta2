@@ -152,14 +152,16 @@ Mutation types (`cn_type`)
   event types on/off by zeroing the corresponding rate flag instead
   (see [`cnets` options](cnets.md#options)).
 
-  With model 3 and absolute copy numbers, `cn_type 1` uses the
+  With model 3 and absolute copy numbers, `cn_type 0` measures site
+  changes from two copies (1/1), with no WGD or chromosome adjustment.
+  `cn_type 1` uses the
   chromosome-level estimate and warns if copy numbers vary within a
   chromosome. Every chromosome in the input is represented: with
   `is_bin 0` all input sites are retained, and with `is_bin 1` a
   chromosome whose bins are all normal is one segment. `cn_type 2` measures site changes
   from the baseline implied by WGD, without a chromosome adjustment.
   `cn_type 3` uses a diploid baseline for chromosome and site changes.
-  The diagnostic can still report evidence of WGD with `cn_type 3`.
+  The diagnostic can still report evidence of WGD with `cn_type 0` or `3`.
 
 ## Inputs
 Required

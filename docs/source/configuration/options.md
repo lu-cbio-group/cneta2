@@ -155,7 +155,7 @@ the simulation (`cnets` has no `--cn_type` option).
 | `--estmu` | `-u` | 0 | 0 / 1 | 0: rates fixed at the input values; 1: estimate a constant mutation rate. Reliable only with `constrained=1` and differing sampling times |
 | `--bsr_mode` | | 0 | 0 / 1 / 2 / 3 | Branch-specific rate inference. 0: constant; 1: one shared multiplier per branch; 2: independent rate per branch and event type; 3: random local clock (ML-RLC). Values > 0 require `model=3`; otherwise `cnetml` stops with an error |
 | `--optim` | | 1 | 0 / 1 | Optimiser. 0: Simplex; 1: L-BFGS-B |
-| `--cn_type` | | **required** | 0–4 | Event types whose rates are estimated. 0: segment level only (dup/del); 1: chromosome gain/loss + WGD; 2: dup/del + WGD; 3: dup/del + chromosome gain/loss; 4: all. Required; `cnetml` stops with an error if it is missing |
+| `--cn_type` | | **required** | 0–4 | Event types whose rates are estimated. 0: segment level only (dup/del), measured from two copies under `model=3`; 1: chromosome gain/loss + WGD; 2: dup/del + WGD; 3: dup/del + chromosome gain/loss; 4: all. Required; `cnetml` stops with an error if it is missing |
 
 ### Copy-number limits (rate-matrix dimensions)
 

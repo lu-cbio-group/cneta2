@@ -1759,10 +1759,11 @@ void read_data_var_regions_by_chr_change(map<int, vector<vector<int>>>& data_cha
     vector<vector<int>> sample_change_site;
     // only compute copy number changes if not meta information is provided
     if(!input_property.is_rcn){   
-        // The segment-only path still uses the decomposition covered by issue #49.
-        const bool use_chr = input_property.cn_type != EXCLUDE_CHR;
+        // --cn_type 0 models site-level changes only, so they are measured from
+        // two copies, with no chromosome-level or WGD baseline (#49)
+        const bool use_chr = input_property.cn_type != EXCLUDE_CHR && input_property.cn_type != ONLY_SEG;
         const bool use_site = input_property.cn_type != EXCLUDE_SEG;
-        const bool use_wgd = input_property.cn_type != EXCLUDE_WGD;
+        const bool use_wgd = input_property.cn_type != EXCLUDE_WGD && input_property.cn_type != ONLY_SEG;
         vector<pair<int,int>> states_chr = build_pair_states(input_property.max_chr_change_haplotype);
         vector<pair<int,int>> states_site = build_pair_states(input_property.max_site_change_haplotype);
 

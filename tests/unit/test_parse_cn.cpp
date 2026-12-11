@@ -888,12 +888,21 @@ TEST_CASE("model 3 decomposition uses only the event types selected by cn_type",
     for(bool is_total : {true, false}){
         CAPTURE(is_total);
         const auto file = write_input("decomp-by-type", regions, is_total);
-        for(int cn_type : {EXCLUDE_SEG, EXCLUDE_CHR, EXCLUDE_WGD, ALL}){
+        for(int cn_type : {ONLY_SEG, EXCLUDE_SEG, EXCLUDE_CHR, EXCLUDE_WGD, ALL}){
             CAPTURE(cn_type);
             const auto segments = convert(file, is_total, cn_type);
             const auto& sample = segments.front().samples.front();
-            CHECK(sample.num_wgd == (cn_type == EXCLUDE_WGD ? 0 : 1));
-            if(cn_type == EXCLUDE_SEG){
+            CHECK(sample.num_wgd == ((cn_type == ONLY_SEG || cn_type == EXCLUDE_WGD) ? 0 : 1));
+            if(cn_type == ONLY_SEG){
+                // Site-level changes only, measured from two copies: chromosome 2,
+                // at 2/2 after the WGD, has two copies more than that.
+                const auto chr2 = std::find_if(segments.begin(), segments.end(),
+                    [](const Segment& segment){ return segment.chr == 2; });
+                REQUIRE(chr2 != segments.end());
+                CHECK(chr2->samples.front().num_wgd == 0);
+                CHECK(chr2->samples.front().chr_change == (is_total ? std::vector<int>{0} : std::vector<int>{0, 0}));
+                CHECK(chr2->samples.front().seg_change == (is_total ? std::vector<int>{2} : std::vector<int>{1, 1}));
+            }else if(cn_type == EXCLUDE_SEG){
                 CHECK(sample.seg_change == (is_total ? std::vector<int>{0} : std::vector<int>{0, 0}));
             }else if(cn_type == EXCLUDE_CHR){
                 CHECK(sample.chr_change == (is_total ? std::vector<int>{0} : std::vector<int>{0, 0}));
