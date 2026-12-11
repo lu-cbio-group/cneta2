@@ -38,6 +38,7 @@ add_executable(cneta_unit_tests
     test_state_decomp.cpp
     test_state.cpp
     test_likelihood_scale.cpp
+    test_likelihood_rates.cpp
     test_nni.cpp
 )
 
