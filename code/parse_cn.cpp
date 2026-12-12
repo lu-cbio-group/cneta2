@@ -1314,15 +1314,17 @@ void get_var_bins(const vector<vector<vector<int>>>& s_info, int Ns, int num_tot
 
 
 
-vector<vector<int>> get_invar_segs(const vector<vector<vector<int>>>& s_info, int Ns, int num_total_bins, int& num_invar_bins, int is_total, int debug){
+vector<vector<int>> get_invar_segs(const vector<vector<vector<int>>>& s_info, int Ns, int num_total_bins, int& num_invar_bins, int is_total, int debug, int keep_normal_runs){
     num_invar_bins = 0;
     vector<int> var_bins(num_total_bins, 0);
     if(debug) cout << "\tGetting all the variable bins" << endl;
     get_var_bins(s_info, Ns, num_total_bins, num_invar_bins, var_bins, is_total, debug);
 
     vector<vector<int>> segs;
-    for(int k = 0; k < num_total_bins;){  
-        if(var_bins[k]){ // only starting from variable bins
+    for(int k = 0; k < num_total_bins;){
+        // a run of normal bins is a segment too if keep_normal_runs; it stops at the
+        // first changed bin, whose copy numbers differ
+        if(var_bins[k] || keep_normal_runs){
           int chr = s_info[0][k][0];
           int seg_start = s_info[0][k][1];
           int id_start = k;
@@ -1335,7 +1337,7 @@ vector<vector<int>> get_invar_segs(const vector<vector<vector<int>>>& s_info, in
           // Check the subsequent bins
           bool const_cn = true;
           k++;
-          while(k < num_total_bins && var_bins[k] && const_cn){ // break if next bin is invarible or has different CN
+          while(k < num_total_bins && (var_bins[k] || keep_normal_runs) && const_cn){ // break if next bin is invarible (unless kept) or has different CN
               vector<int> curr_bin;
               for(int j = 0; j < Ns; ++j) curr_bin.push_back(s_info[j][k][2]);
               if(is_equal_vector(prev_bin, curr_bin) && s_info[0][k][0] == chr){
@@ -1641,8 +1643,9 @@ int get_segs_cn(vector<vector<vector<int>>>& s_info, vector<vector<int>>& segs, 
 
     // find location of segments (consecutive sites) first
     if(input_property.is_bin){
-        // Read the input copy numbers while converting runs of variable bins into segments of constant cn values and group them by chromosome
-        segs = get_invar_segs(s_info, input_property.Ns, input_data.num_total_bins, input_data.num_invar_bins, input_property.is_total, debug);
+        // Merge each run of bins with the same copy numbers on a chromosome into one
+        // segment, runs of normal bins included, so that every segment is scored once (#49)
+        segs = get_invar_segs(s_info, input_property.Ns, input_data.num_total_bins, input_data.num_invar_bins, input_property.is_total, debug, 1);
     }else{
         // Read the input copy numbers as they are and group them by chromosome
         segs = get_all_segs(s_info, input_property.Ns, input_data.num_total_bins, input_data.num_invar_bins, input_property.incl_all, input_property.is_total, debug);

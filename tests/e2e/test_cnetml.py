@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import gzip
 import json
+import re
 
 import pytest
 
@@ -21,6 +22,7 @@ from helpers import cli
 from helpers.outputs import (
     parse_scored_logl,
     parse_search_neg_logl,
+    read_copy_numbers,
     read_summary,
     read_tree,
 )
@@ -145,25 +147,115 @@ def test_leaving_the_invariant_sites_out_scores_the_same(model, data_dir,
     )
 
 
-@pytest.mark.parametrize("is_bin", [0, 1])
 def test_model3_chromosome_only_scores_with_or_without_invariant_sites(
-        is_bin, data_dir, cnetml, run):
-    scores = []
-    for incl_all in (0, 1):
-        result = run([
-            cnetml,
-            *cli.cnetml_score_args(
-                cn_file=data_dir / "tiny-cn.txt.gz",
-                times_file=data_dir / "tiny-rel-times.txt",
-                tree_file=data_dir / "tiny-tree.txt",
-                **{"-d": 3, "--cn_type": 1, "--is_bin": is_bin, "--incl_all": incl_all,
-                   "--chr_gain_rate": 0.001, "--chr_loss_rate": 0.001},
-            ),
-        ]).assert_ok()
-        assert "copy numbers vary within a chromosome" in result.stderr
-        scores.append(parse_scored_logl(result.stdout))
+        data_dir, cnetml, run):
+    """--cn_type 1 scores chromosome-level changes only, so every chromosome
+    in the input must count, whatever the layout. The reference is
+    --is_bin 0 with every site listed. With --is_bin 1 the 15 chromosomes
+    whose bins are all normal used to be left out (-9.61 instead of -13.18)
+    until runs of normal bins became segments too (#49)."""
+    scores = {}
+    for is_bin in (0, 1):
+        for incl_all in (0, 1):
+            result = run([
+                cnetml,
+                *cli.cnetml_score_args(
+                    cn_file=data_dir / "tiny-cn.txt.gz",
+                    times_file=data_dir / "tiny-rel-times.txt",
+                    tree_file=data_dir / "tiny-tree.txt",
+                    **{"-d": 3, "--cn_type": 1, "--is_bin": is_bin, "--incl_all": incl_all,
+                       "--chr_gain_rate": 0.001, "--chr_loss_rate": 0.001},
+                ),
+            ]).assert_ok()
+            assert "copy numbers vary within a chromosome" in result.stderr
+            scores[(is_bin, incl_all)] = parse_scored_logl(result.stdout)
 
-    assert scores[0] == pytest.approx(scores[1], rel=LOGL_TOLERANCE)
+    reference = scores[(0, 1)]
+    for layout, score in scores.items():
+        assert score == pytest.approx(reference, rel=LOGL_TOLERANCE), (
+            f"is_bin {layout[0]}, incl_all {layout[1]}: {score}, expected {reference}"
+        )
+
+
+def _write_runs_as_sites(source, target) -> int:
+    """Write each run of sites with the same tumour copy numbers on a
+    chromosome as one site, as --is_bin 1 merges bins, runs of normal sites
+    included. Returns the number of runs."""
+    rows = read_copy_numbers(source).rows
+    samples = sorted({sample for sample, _, _, _ in rows})
+    profiles: dict[tuple[int, int], dict[int, int]] = {}
+    for sample, chrom, site, cn in rows:
+        profiles.setdefault((chrom, site), {})[sample] = cn
+
+    runs: list[tuple[int, dict[int, int]]] = []
+    last = None
+    for (chrom, _), cns in sorted(profiles.items()):
+        # the reader merges on the tumour samples; the extra normal sample is skipped
+        key = (chrom, tuple(cns[s] for s in samples if s <= cli.NS))
+        if key != last:
+            runs.append((chrom, cns))
+            last = key
+
+    lines = []
+    for sample in samples:
+        site_on_chrom: dict[int, int] = {}
+        for chrom, cns in runs:
+            site_on_chrom[chrom] = site_on_chrom.get(chrom, 0) + 1
+            lines.append(f"{sample}\t{chrom}\t{site_on_chrom[chrom]}\t{cns[sample]}")
+    _write_gz(target, "\n".join(lines) + "\n")
+    return len(runs)
+
+
+@pytest.mark.parametrize("incl_all, correct_bias", [(1, 1), (1, 0), (0, 1), (0, 0)])
+def test_bins_score_the_same_as_their_runs_written_out(incl_all, correct_bias,
+                                                      tmp_path, data_dir,
+                                                      cnetml, run):
+    """With --is_bin 1 each run of bins with the same copy numbers on a
+    chromosome is one segment, runs of normal bins included, and every
+    segment is scored once. So the bins must score the same as the runs
+    written out as sites and read with --is_bin 0, whatever --incl_all and
+    --correct_bias say. Before, normal runs were left out, and
+    --correct_bias 1 added one normal site per normal bin: on this fixture
+    -42.95 (0: -33.18) instead of -38.90 for its 33 runs (#49)."""
+    runs_file = tmp_path / "runs-cn.txt.gz"
+    n_runs = _write_runs_as_sites(data_dir / "tiny-cn.txt.gz", runs_file)
+    common = dict(times_file=data_dir / "tiny-rel-times.txt",
+                  tree_file=data_dir / "tiny-tree.txt")
+
+    reference = run([cnetml, *cli.cnetml_score_args(
+        cn_file=runs_file, **common, **{"--is_bin": 0, "--incl_all": 1})]).assert_ok()
+    bins = run([cnetml, *cli.cnetml_score_args(
+        cn_file=data_dir / "tiny-cn.txt.gz", **common,
+        **{"--is_bin": 1, "--incl_all": incl_all, "--correct_bias": correct_bias})]).assert_ok()
+
+    merged = re.search(r"Found segments \(after merging consecutive bins\):\s+(\d+)", bins.stdout)
+    assert merged and int(merged.group(1)) == n_runs, bins.stdout
+    assert parse_scored_logl(bins.stdout) == pytest.approx(
+        parse_scored_logl(reference.stdout), rel=LOGL_TOLERANCE)
+
+
+def test_bins_and_their_runs_give_the_same_mutation_counts(tmp_path, data_dir,
+                                                          cnetml, run):
+    """The expected numbers of duplications and deletions in the output (the
+    edge-rate table, and the counts on the tree) are per segment. Bins read
+    with --is_bin 1 and their runs written out as sites describe the same
+    segments, so a fit of the same tree must write the same table. Before,
+    the bins were counted (50 here) instead of the segments (33)."""
+    runs_file = tmp_path / "runs-cn.txt.gz"
+    _write_runs_as_sites(data_dir / "tiny-cn.txt.gz", runs_file)
+
+    tables = {}
+    for name, cn_file, is_bin in (("bins", data_dir / "tiny-cn.txt.gz", 1),
+                                  ("runs", runs_file, 0)):
+        out_file = tmp_path / f"{name}.txt"
+        run([cnetml, *cli.cnetml_score_args(
+            cn_file=cn_file, times_file=data_dir / "tiny-rel-times.txt",
+            tree_file=data_dir / "tiny-tree.txt",
+            **{"--mode": 3, "-o": out_file, "--optim": 1, "--estmu": 0,
+               "--is_bin": is_bin, "--incl_all": 1})]).assert_ok()
+        tables[name] = out_file.with_name(out_file.name + ".edge_rates.txt").read_text()
+
+    assert tables["bins"] == tables["runs"]
 
 
 def test_cn_type_is_required(data_dir, cnetml, run):
@@ -327,8 +419,9 @@ def test_fixed_tree_with_branch_specific_rates_runs(tmp_path, data_dir, cnetml,
     )
 
 
-@pytest.mark.parametrize("incl_all", [1, 0])
-def test_shift_edge_search_states_its_parameter_count(incl_all, tmp_path, data_dir,
+@pytest.mark.parametrize("is_bin, incl_all, n_sites", [(0, 1, 50), (0, 0, 50), (1, 1, 33), (1, 0, 33)])
+def test_shift_edge_search_states_its_parameter_count(is_bin, incl_all, n_sites,
+                                                      tmp_path, data_dir,
                                                       cnetml, run):
     """The shift-edge search prints what its information criteria rest on:
     the number of sites behind BIC's sample size, the shift parameters per
@@ -339,7 +432,8 @@ def test_shift_edge_search_states_its_parameter_count(incl_all, tmp_path, data_d
     The sample size is the number of sites in the likelihood, whatever the
     input layout: all 50 sites with incl_all 1, or the 9 variable sites
     plus the 41 invariant ones that the bias correction adds back with
-    incl_all 0. Both must report n=50."""
+    incl_all 0. Both must report n=50. Read as bins (--is_bin 1), the 50
+    sites are 33 runs, each one segment: n=33 either way."""
     out_file = tmp_path / "fixed.txt"
     result = run([
         cnetml,
@@ -348,14 +442,55 @@ def test_shift_edge_search_states_its_parameter_count(incl_all, tmp_path, data_d
             times_file=data_dir / "tiny-rel-times.txt",
             tree_file=data_dir / "tiny-tree.txt",
             **{"--mode": 3, "-o": out_file, "--optim": 1, "--estmu": 0,
-               "--bsr_mode": 3, "-d": 3, "--incl_all": incl_all},
+               "--bsr_mode": 3, "-d": 3, "--is_bin": is_bin, "--incl_all": incl_all},
         ),
     ])
     result.assert_ok()
 
-    assert "information criteria: n=50 sites in the likelihood" in result.stdout
+    assert f"information criteria: n={n_sites} sites in the likelihood" in result.stdout
     assert "AIC/BIC count K x 2 shift parameters" in result.stdout
     assert "AICc also counts the 5 shared ones" in result.stdout
+
+
+@pytest.mark.parametrize("with_wgd", [False, True], ids=["no-wgd", "one-wgd"])
+@pytest.mark.parametrize("is_bin", [0, 1])
+def test_chromosome_only_bic_counts_chromosomes(is_bin, with_wgd, tmp_path,
+                                               data_dir, cnetml, run):
+    """--cn_type 1 (model 3) has no site-level likelihood: each chromosome
+    adds one chromosome-level term, and the tree one WGD term if the data
+    have WGDs. BIC's sample size is the number of scored chromosomes, read
+    as sites or as bins, with or without a WGD: WGD is inferred from the
+    same profiles, so its term does not add to n. Before, n counted the
+    sites (50) or the merged segments (33). The one-WGD data add 2 to every
+    tumour copy number (mean copy number about 4, above the WGD cut-off 3)."""
+    cn_file = data_dir / "tiny-cn.txt.gz"
+    wgd_args = {}
+    if with_wgd:
+        rows = []
+        for line in (data_dir / "tiny-cn.txt").read_text().splitlines():
+            sample, chrom, site, cn = line.split()
+            if int(sample) <= cli.NS:
+                cn = str(int(cn) + 2)
+            rows.append("\t".join([sample, chrom, site, cn]))
+        cn_file = _write_gz(tmp_path / "one-wgd-cn.txt.gz", "\n".join(rows) + "\n")
+        wgd_args = {"--cn_max": 8, "--wgd_rate": 0.0001}
+    n_chromosomes = len({chrom for _, chrom, _, _ in read_copy_numbers(cn_file).rows})
+    result = run([
+        cnetml,
+        *cli.cnetml_score_args(
+            cn_file=cn_file,
+            times_file=data_dir / "tiny-rel-times.txt",
+            tree_file=data_dir / "tiny-tree.txt",
+            **{"--mode": 3, "-o": tmp_path / "fixed.txt", "--optim": 1, "--estmu": 0,
+               "--bsr_mode": 3, "--rlc_criterion": 1, "-d": 3, "--cn_type": 1,
+               "--is_bin": is_bin, "--chr_gain_rate": 0.001, "--chr_loss_rate": 0.001,
+               **wgd_args},
+        ),
+    ]).assert_ok()
+
+    assert f"maximum number of WGD events is {int(with_wgd)}" in result.stdout
+    assert (f"information criteria: n={n_chromosomes} scored chromosomes "
+            "in the likelihood") in result.stdout
 
 
 def test_tree_search_writes_edge_rates(tmp_path, tiny_sim: Simulation,

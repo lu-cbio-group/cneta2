@@ -252,10 +252,12 @@ def test_is_bin_decides_whether_adjacent_sites_are_merged(
     patterns = [(chrom, tuple(cns)) for (chrom, _), cns in sorted(profiles.items())]
     normal = (2,) * cli.NS
     n_variable = sum(cns != normal for _, cns in patterns)
-    # Group before dropping invariant sites: they separate variable runs.
-    # Including the chromosome prevents merging across chromosome boundaries.
-    n_merged = sum(cns != normal for (_, cns), _ in groupby(patterns))
-    assert 0 < n_merged < n_variable < len(patterns), (
+    # Each run of identical sites on a chromosome is one segment, runs of
+    # normal sites included (#49). Including the chromosome prevents merging
+    # across chromosome boundaries.
+    n_merged = sum(1 for _ in groupby(patterns))
+    n_merged_variable = sum(cns != normal for (_, cns), _ in groupby(patterns))
+    assert 0 < n_merged_variable < n_variable and n_merged < len(patterns), (
         "the fixture needs invariant sites and adjacent identical variable sites"
     )
 

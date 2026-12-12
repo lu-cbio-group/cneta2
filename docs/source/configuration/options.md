@@ -173,15 +173,15 @@ the simulation (`cnets` has no `--cn_type` option).
 |---|---|---|---|---|
 | `--is_total` | | 1 | 0 / 1 | Input is total copy number (0 = haplotype-specific) |
 | `--is_rcn` | | 0 | 0 / 1 | Input is relative copy number; if 1, `cn_type` is forced to 0 |
-| `--is_bin` | | 1 | 0 / 1 | Input is given per bin. 1: merge consecutive identical bins; 0: read as is |
-| `--incl_all` | | 1 | 0 / 1 | Use all input segments, including invariant sites. With `is_bin=0` and `incl_all=1`, `correct_bias` is forced to 0 |
+| `--is_bin` | | 1 | 0 / 1 | Input is given per bin. 1: each run of consecutive bins with the same copy numbers on a chromosome becomes one segment, runs of normal bins included, and every segment is scored once; 0: read as is |
+| `--incl_all` | | 1 | 0 / 1 | With `is_bin=0`: 1 lists every input site, including invariant sites; 0 lists only the variable ones and adds the invariant ones back through `correct_bias`. Not used with `is_bin=1` |
 
 ### Likelihood computation
 
 | Option | Short | Default | Values | Description |
 |---|---|---|---|---|
 | `--use_repeat` | | 1 | 0 / 1 | Merge repeated site patterns to speed up the likelihood |
-| `--correct_bias` | | 1 | 0 / 1 | Apply acquisition-bias correction when invariant sites are excluded |
+| `--correct_bias` | | 1 | 0 / 1 | Add the likelihood of the invariant sites the site list leaves out. Set from the layout: 1 with `is_bin=0` and `incl_all=0`, otherwise 0 |
 
 ### Ancestral states (mode 4)
 
@@ -255,6 +255,8 @@ Fixed values when `estmu=0`; starting values when `estmu=1` or
 | `optim>1` or `model>3` | Assertion failure |
 | `is_rcn=1` | `cn_type` set to 0 |
 | `is_bin=0` and `incl_all=1` | `correct_bias` set to 0 |
+| `is_bin=0` and `incl_all=0` | `correct_bias` set to 1 |
+| `is_bin=1` | `correct_bias` set to 0 (every segment is listed) |
 | `model=0` | `mu` set to 1 / number of sites |
 | `mode=5` | Writes `seg_file`, then exits |
 

@@ -1157,8 +1157,9 @@ void write_edge_rate_table(const evo_tree& tree, int num_total_bins, int cn_type
 }
 
 // Get the mutation rates in year along each branch
-// num_total_bins: number of total segments in the (haploid) genome
-// unit of mutation rate: duplication/deletion rate -- bin/allele/year, chromosome gain/loss rate -- chromosome/year, WGD date -- year
+// num_total_bins: number of segments that enter the likelihood (num_segments in main;
+// with --is_bin 1 the merged segments, not the bins)
+// unit of mutation rate: duplication/deletion rate -- segment/allele/year, chromosome gain/loss rate -- chromosome/year, WGD date -- year
 vector<int> compute_mutation_rates(evo_tree& tree, int cn_type, int num_total_bins){
     double mu_est;  // mutation rate per year
     vector<double> mu_all;
@@ -1736,13 +1737,13 @@ int main(int argc, char** const argv){
     // types of copy number changes
     ("is_total", po::value<int>(&is_total)->default_value(1), "whether or not the input is total copy number")
     ("is_rcn", po::value<int>(&is_rcn)->default_value(0), "whether or not the input is relative copy number")
-    ("is_bin", po::value<int>(&is_bin)->default_value(1), "whether or not the input copy number is for each bin. If not, the input copy number is read as it is. Or else, consecutive bins will be merged")
+    ("is_bin", po::value<int>(&is_bin)->default_value(1), "whether or not the input copy number is for each bin. If not, the input copy number is read as it is. Or else, each run of consecutive bins with the same copy numbers on a chromosome is merged into one segment, runs of normal bins included, and every segment is scored once (incl_all and correct_bias are then not used)")
     ("incl_all", po::value<int>(&incl_all)->default_value(1), "how the invariant sites (normal copy number in every sample) enter the likelihood, with is_bin 0 (1: each is listed as a site of its own; 0: they are left out of the site list and the likelihood of one all-normal site times their number is added)")
 
     ("cn_type", po::value<int>(&cn_type)->required(), "(required) Type of copy number changes to consider (0: only segment-level mutations (ONLY_SEG), 1: only chromosome gain/loss and whole genome doubling (EXCLUDE_SEG), 2: only duplication/deletion and whole genome doubling (EXCLUDE_CHR), 3: only duplication/deletion and chromosome gain/loss (EXCLUDE_WGD), 4: all types of mutations (ALL))")
 
     ("use_repeat", po::value<int>(&use_repeat)->default_value(1), "whether or not to use repeated site patterns when computing the likelihood")
-    ("correct_bias", po::value<int>(&correct_bias)->default_value(1), "whether to add the likelihood of the invariant sites that the site list leaves out; with is_bin 0 it follows incl_all (0 with incl_all 1, 1 with incl_all 0) and any other value is overridden")
+    ("correct_bias", po::value<int>(&correct_bias)->default_value(1), "whether to add the likelihood of the invariant sites that the site list leaves out; it follows the layout and any other value is overridden: with is_bin 0, 0 with incl_all 1 and 1 with incl_all 0; with is_bin 1, 0 (every segment is listed)")
 
     // options related to inferring ancestry state
     ("infer_marginal_state", po::value<int>(&infer_marginal_state)->default_value(1), "whether or not to infer marginal ancestral state of MRCA")
@@ -1879,6 +1880,12 @@ int main(int argc, char** const argv){
             cout << "Note: incl_all 0 leaves the invariant sites out of the site list; using correct_bias 1 to add their likelihood back" << endl;
         }
         correct_bias = incl_all ? 0 : 1;
+    }else{
+        // With is_bin 1 every run of identical bins, normal runs included, is a
+        // segment in the site list and is scored once, so nothing is left out to
+        // add back. Before, normal runs were dropped and correct_bias added one
+        // normal site per normal bin, so the score mixed segments and bins (#49).
+        correct_bias = 0;
     }
 
     // Always MT19937 (GSL's default), named here rather than taken from
@@ -2042,8 +2049,24 @@ int main(int argc, char** const argv){
     // likelihood is the same under both layouts, so n must be too. [2026-10-27 changed]
     // Decided with the group: normal sites are part of the likelihood by default, so
     // they count; the previous rule (n = Nchar) counted them with incl_all=1 only.
-    bool invar_sites_listed = (!is_bin && incl_all);
+    // With is_bin=1 every segment is listed, normal runs included, so n = Nchar.
+    bool invar_sites_listed = (is_bin || incl_all);
     int n_sites_for_ic = Nchar + ((!invar_sites_listed && correct_bias) ? num_invar_bins : 0);
+    // The expected numbers of duplications and deletions in the output (the nmut
+    // tree and the edge-rate table) are per segment too: with is_bin=0 this is
+    // the number of input sites, with is_bin=1 the number of merged segments,
+    // not the number of bins. [#49]
+    int num_segments = n_sites_for_ic;
+    // With --cn_type 1 (model 3) the site-level likelihood is off: each chromosome
+    // adds one chromosome-level term (if the data have chromosome-level changes).
+    // BIC's sample size is the number of these scored chromosomes, so it does not
+    // depend on how the bins were merged. The WGD term stays in the likelihood but
+    // is not counted: WGD is inferred from the same copy-number profiles. [#49]
+    // At least 1, for the log in BIC's penalty.
+    if(model == DECOMP && cn_type == EXCLUDE_SEG){
+        int n_scored_chr = (max_chr_change > 0) ? (int)vobs_change.size() : 0;
+        n_sites_for_ic = max(n_scored_chr, 1);
+    }
     lnl_type = {.model = model, .cn_max = cn_max, .max_wgd = max_wgd,
                 .max_chr_change_haplotype = max_chr_change_haplotype,
                 .max_site_change_haplotype = max_site_change_haplotype,
@@ -2125,7 +2148,7 @@ int main(int argc, char** const argv){
       // nodes are in an order suitable for dynamic programming (lower nodes at first, which may be changed after topolgy change)
       initialize_knodes(lnl_type.knodes, Ns);
       ITREE_PARAM itree_param{.Ne = Ne, .beta = beta, .gtime = gtime};
-      find_ML_tree(real_tstring, num_total_bins, ofile, tree_search, Ns, Npop, Ngen, init_tree, dir_itrees, max_static, ssize, optim, rates, itree_param, vobs, vobs_change, obs_decomp, comps, lnl_type, opt_type, mode, loglh_epsilon, speed_nni, debug);
+      find_ML_tree(real_tstring, num_segments, ofile, tree_search, Ns, Npop, Ngen, init_tree, dir_itrees, max_static, ssize, optim, rates, itree_param, vobs, vobs_change, obs_decomp, comps, lnl_type, opt_type, mode, loglh_epsilon, speed_nni, debug);
 
     }else if(mode == 1){   // test mode
         if(tree_file == ""){
@@ -2151,7 +2174,7 @@ int main(int argc, char** const argv){
           vobs0.push_back(obs);
         }
 
-        run_test(tree_file, Ns, num_total_bins, Nchar, vobs0, input_data.seg_size, rates, ssize, tolerance, miter, vobs, vobs_change, obs_decomp, comps, lnl_type, opt_type, debug);
+        run_test(tree_file, Ns, num_segments, Nchar, vobs0, input_data.seg_size, rates, ssize, tolerance, miter, vobs, vobs_change, obs_decomp, comps, lnl_type, opt_type, debug);
 
         TimePoint t_mode1_end = now();
         cout << "[TIME] mode 1 total: "
@@ -2182,7 +2205,7 @@ int main(int argc, char** const argv){
                                 tree.chr_gain_rate, tree.chr_loss_rate, tree.wgd_rate);
         tree.init_edge_rates(global_rates);
 
-        maximize_tree_likelihood(tree, num_total_bins, ofile, vobs, vobs_change, obs_decomp, comps, lnl_type, opt_type, mode, optim, ssize, debug);
+        maximize_tree_likelihood(tree, num_segments, ofile, vobs, vobs_change, obs_decomp, comps, lnl_type, opt_type, mode, optim, ssize, debug);
 
         TimePoint t_mode3_end = now();
         cout << "[TIME] mode 3 total: "
@@ -2226,11 +2249,14 @@ int main(int argc, char** const argv){
             }
         }
 
-        if(!incl_all){
-            incl_all = 1;
-            // the input has already been read, so this does not add the invariant sites back
-            cout << "Mode 4 uses the sites that were read (variable sites only with --incl_all 0), with no separate term for invariant sites" << endl;
-        }
+        // With --is_bin 0 --incl_all 0 only the variable sites were read; mode 4 adds
+        // no term for the invariant ones. With --is_bin 1 every segment was read.
+        bool variable_sites_only = (!is_bin && !incl_all);
+        cout << "Mode 4 reconstructs ancestral states for " << Nchar
+             << (is_bin ? " merged segments (runs of normal bins included)"
+                        : (variable_sites_only ? " variable input sites (the invariant sites were left out)"
+                                               : " input sites"))
+             << endl;
 
         // only internal nodes
         vector<int> inodes = get_inodes_bottom_up(tree, debug);

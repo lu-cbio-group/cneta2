@@ -2262,7 +2262,7 @@ void stepwise_search_shift_edges(
     const int n_types_per_edge = (int)get_bsr_rate_slots(rtree, lnl_type.cn_type).size();
     // parameters fitted in every candidate; only AICc counts them (see compute_rlc_ic)
     const int k_shared = rlc_shared_param_count(rtree, lnl_type.cons, n_types_per_edge);
-    print_rlc_ic_setup("stepwise", n_sites, n_types_per_edge, k_shared);
+    print_rlc_ic_setup("stepwise", n_sites, rlc_ic_n_unit(lnl_type), n_types_per_edge, k_shared);
 
     // full candidate pool = all optimizable edges (excludes normal-sample edge)
     // [2026-08-12 changed] estimate_bsr0_first=false: also exclude the trunk edge
@@ -2714,7 +2714,7 @@ void genetic_search_shift_edges(
     const int n_types_per_edge = (int)get_bsr_rate_slots(rtree, lnl_type.cn_type).size();
     // parameters fitted in every candidate; only AICc counts them (see compute_rlc_ic)
     const int k_shared = rlc_shared_param_count(rtree, lnl_type.cons, n_types_per_edge);
-    print_rlc_ic_setup("GA", n_sites, n_types_per_edge, k_shared);
+    print_rlc_ic_setup("GA", n_sites, rlc_ic_n_unit(lnl_type), n_types_per_edge, k_shared);
 
     // Cache keyed by the raw gene pattern (e.g. "0010100..."), shared across the whole
     // search: the same shift-edge combination can easily reappear across generations
@@ -2997,7 +2997,7 @@ void exhaustive_search_shift_edges(
     const int n_types_per_edge = (int)get_bsr_rate_slots(rtree, lnl_type.cn_type).size();
     // parameters fitted in every candidate; only AICc counts them (see compute_rlc_ic)
     const int k_shared = rlc_shared_param_count(rtree, lnl_type.cons, n_types_per_edge);
-    print_rlc_ic_setup("exhaustive", n_sites, n_types_per_edge, k_shared);
+    print_rlc_ic_setup("exhaustive", n_sites, rlc_ic_n_unit(lnl_type), n_types_per_edge, k_shared);
 
     // [2026-08-12 changed] estimate_bsr0_first=false: also exclude the trunk edge
     // from the shift-edge candidate pool -- its rate is mu0 itself, never a shift off
