@@ -2238,9 +2238,6 @@ int main(int argc, char** const argv){
         // With --is_bin 0 --incl_all 0 only the variable sites were read; mode 4 adds
         // no term for the invariant ones. With --is_bin 1 every segment was read.
         bool variable_sites_only = (!is_bin && !incl_all);
-        if(!incl_all){
-            incl_all = 1;   // the input has already been read, so this does not add the invariant sites back
-        }
         cout << "Mode 4 reconstructs ancestral states for " << Nchar
              << (is_bin ? " merged segments (runs of normal bins included)"
                         : (variable_sites_only ? " variable input sites (the invariant sites were left out)"
