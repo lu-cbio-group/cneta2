@@ -2044,13 +2044,14 @@ int main(int argc, char** const argv){
     // not the number of bins. [#49]
     int num_segments = n_sites_for_ic;
     // With --cn_type 1 (model 3) the site-level likelihood is off: each chromosome
-    // adds one chromosome-level term (if the data have chromosome-level changes)
-    // and the tree adds one WGD term (if the data have WGDs). BIC's sample size
-    // counts these terms, so it does not depend on how the bins were merged. [#49]
+    // adds one chromosome-level term (if the data have chromosome-level changes).
+    // BIC's sample size is the number of these scored chromosomes, so it does not
+    // depend on how the bins were merged. The WGD term stays in the likelihood but
+    // is not counted: WGD is inferred from the same copy-number profiles. [#49]
+    // At least 1, for the log in BIC's penalty.
     if(model == DECOMP && cn_type == EXCLUDE_SEG){
-        int n_chr_terms = (max_chr_change > 0) ? (int)vobs_change.size() : 0;
-        int n_wgd_terms = (max_wgd_sample > 0) ? 1 : 0;
-        n_sites_for_ic = max(n_chr_terms + n_wgd_terms, 1);
+        int n_scored_chr = (max_chr_change > 0) ? (int)vobs_change.size() : 0;
+        n_sites_for_ic = max(n_scored_chr, 1);
     }
     lnl_type = {.model = model, .cn_max = cn_max, .max_wgd = max_wgd,
                 .max_chr_change_haplotype = max_chr_change_haplotype,

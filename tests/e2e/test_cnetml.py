@@ -452,29 +452,44 @@ def test_shift_edge_search_states_its_parameter_count(is_bin, incl_all, n_sites,
     assert "AICc also counts the 5 shared ones" in result.stdout
 
 
+@pytest.mark.parametrize("with_wgd", [False, True], ids=["no-wgd", "one-wgd"])
 @pytest.mark.parametrize("is_bin", [0, 1])
-def test_chromosome_only_bic_counts_chromosomes(is_bin, tmp_path, data_dir,
-                                               cnetml, run):
+def test_chromosome_only_bic_counts_chromosomes(is_bin, with_wgd, tmp_path,
+                                               data_dir, cnetml, run):
     """--cn_type 1 (model 3) has no site-level likelihood: each chromosome
     adds one chromosome-level term, and the tree one WGD term if the data
-    have WGDs (this fixture has none). BIC's sample size counts those
-    terms, so read as sites or as bins the data give the same n. Before,
-    it counted the sites (50) or the merged segments (33)."""
-    n_chromosomes = len({chrom for _, chrom, _, _ in
-                         read_copy_numbers(data_dir / "tiny-cn.txt.gz").rows})
+    have WGDs. BIC's sample size is the number of scored chromosomes, read
+    as sites or as bins, with or without a WGD: WGD is inferred from the
+    same profiles, so its term does not add to n. Before, n counted the
+    sites (50) or the merged segments (33). The one-WGD data add 2 to every
+    tumour copy number (mean copy number about 4, above the WGD cut-off 3)."""
+    cn_file = data_dir / "tiny-cn.txt.gz"
+    wgd_args = {}
+    if with_wgd:
+        rows = []
+        for line in (data_dir / "tiny-cn.txt").read_text().splitlines():
+            sample, chrom, site, cn = line.split()
+            if int(sample) <= cli.NS:
+                cn = str(int(cn) + 2)
+            rows.append("\t".join([sample, chrom, site, cn]))
+        cn_file = _write_gz(tmp_path / "one-wgd-cn.txt.gz", "\n".join(rows) + "\n")
+        wgd_args = {"--cn_max": 8, "--wgd_rate": 0.0001}
+    n_chromosomes = len({chrom for _, chrom, _, _ in read_copy_numbers(cn_file).rows})
     result = run([
         cnetml,
         *cli.cnetml_score_args(
-            cn_file=data_dir / "tiny-cn.txt.gz",
+            cn_file=cn_file,
             times_file=data_dir / "tiny-rel-times.txt",
             tree_file=data_dir / "tiny-tree.txt",
             **{"--mode": 3, "-o": tmp_path / "fixed.txt", "--optim": 1, "--estmu": 0,
                "--bsr_mode": 3, "--rlc_criterion": 1, "-d": 3, "--cn_type": 1,
-               "--is_bin": is_bin, "--chr_gain_rate": 0.001, "--chr_loss_rate": 0.001},
+               "--is_bin": is_bin, "--chr_gain_rate": 0.001, "--chr_loss_rate": 0.001,
+               **wgd_args},
         ),
     ]).assert_ok()
 
-    assert (f"information criteria: n={n_chromosomes} chromosome-level and WGD terms "
+    assert f"maximum number of WGD events is {int(with_wgd)}" in result.stdout
+    assert (f"information criteria: n={n_chromosomes} scored chromosomes "
             "in the likelihood") in result.stdout
 
 
