@@ -116,7 +116,11 @@ it.
 - `<ofile>`: the tree in the same tab-delimited format as `cnets`
   (calendar-time branch lengths)
 - `<ofile>.nex`: NEWICK, calendar-time branch lengths
-- `<ofile>.nmut.nex`: NEWICK, branch length = number of mutations
+- `<ofile>.nmut.nex`: NEWICK, branch length = number of mutations. The
+  expected duplications and deletions are counted per segment that
+  enters the likelihood: per input site with `--is_bin 0`, per merged
+  segment (not per bin) with `--is_bin 1`. The same holds for the
+  `*_expected` columns of `<ofile>.edge_rates.txt` below.
 
 ### `cnetml` run reports (`<ofile>.summary.txt`, `<ofile>.edge_rates.txt`)
 

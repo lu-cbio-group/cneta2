@@ -295,9 +295,10 @@ void get_var_bins(const vector<vector<vector<int>>>& s_info, int Ns, int num_tot
  * @param num_invar_bins A reference to an integer that will store the number of invariable bins found.
  * @param is_total An integer flag indicating whether the copy numbers are total (1) or haplotype-specific (0).
  * @param debug Debug flag for verbose output.
+ * @param keep_normal_runs If 1, runs of normal bins become segments too (cnetml and cnetmcmc with --is_bin 1); if 0, they are skipped.
  * @return A vector of vectors representing the merged segments, where each seg is represented by: {chr, id_start, id_end, seg_start, seg_end}
  */
-vector<vector<int>> get_invar_segs(const vector<vector<vector<int>>>& s_info, int Ns, int num_total_bins, int& num_invar_bins, int is_total = 1, int debug = 0);
+vector<vector<int>> get_invar_segs(const vector<vector<vector<int>>>& s_info, int Ns, int num_total_bins, int& num_invar_bins, int is_total = 1, int debug = 0, int keep_normal_runs = 0);
 
 /**
  * @brief Make a one-bin segment for every bin, or only for variable bins, without merging.
