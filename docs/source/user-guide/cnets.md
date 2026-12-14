@@ -56,14 +56,19 @@ Event rates
 : `--dup_rate` (r1), `--del_rate` (r2) — site-level duplication/deletion;
   `--chr_gain` (r3), `--chr_loss` (r4) — chromosome-level gain/loss;
   `--wgd` (r5) — whole-genome doubling. Set any of these to `0` to
-  exclude that event type from the simulation. The chromosome-level
-  rates are per haplotype, like the site-level ones and like `cnetml`'s
-  model 3: each of the two haplotypes of each chromosome is gained or
+  exclude that event type from the simulation. With `--method 0` and
+  `--model` 0, 1 or 2, the chromosome-level rates are per haplotype,
+  like the site-level ones and like `cnetml`'s model 3: each of the two
+  haplotypes of each chromosome is gained or
   lost at that rate, as long as a copy of it is left, however many
   copies there are. A gain copies one copy of the haplotype, so every
   site on it goes up by the number of times that copy carries it; only
   copies that keep every site within `--cn_max` can be gained, and a
-  haplotype with none of them has no gain rate.
+  haplotype with none of them has no gain rate. `--method 0 --model 3`
+  simulates events on a separate path (infinite sites, a Poisson
+  process with constant rates), which picks a chromosome copy at random
+  and has no per-haplotype rates. `--method 1` simulates only site
+  duplications and deletions.
 
 :::{note}
 `cnets` has no `--cn_type` selector — that flag (and the r1-r5 grouping
