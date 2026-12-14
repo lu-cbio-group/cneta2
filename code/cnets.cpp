@@ -561,10 +561,10 @@ vector<mutation> generate_mutation_by_model(gsl_rng* r, genome& g, const int edg
             if(debug){
                 cout << "deletion of site " << site << ", chr " << c + 1 << " seg " << seg_id + 1 << " location " << loc + 1 << endl;
             }
-        }else if(e == GAIN){   //chr gain: pick a haplotype by its rate, then one of its copies
+        }else if(e == GAIN){   //chr gain: pick a haplotype by its rate, then one of its copies that can be gained
             int hap = rchoose(r, chr_gain_rates);
             seg_id = -1;
-            c = select_copy_of_haplotype(g, hap, Rng(r));
+            c = select_gainable_copy_of_haplotype(g, hap, cn_max, Rng(r));
             res = generate_chr_gain(g, c, cn_max, debug);
             if(debug){
                 cout << "chosen chr " << c + 1 << " for gain event" << endl;

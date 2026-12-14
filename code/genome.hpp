@@ -125,7 +125,13 @@ void get_available_chr(const genome& g, vector<int>& available_chrs);
 // The WGD rate of the genome changes as the copy numbers change, due to the upper limit on total copy number
 // WGD is impossible when it is approaching cn_max
 void update_wgd_rate(genome& g, double& wgd_rate, int cn_max, int debug);
-// The chromosome gain rate of the genome changes as the copy numbers change, due to the upper limit on total copy number
+// Whether a copy (index into g.chrs) can be gained: it holds segments, and each site it carries stays within cn_max
+// after adding the copies of that site it carries (uses g.cn_profile, which must be up to date)
+bool can_gain_copy(const genome& g, int copy, int cn_max);
+// The copies of haplotype hap that can be gained
+vector<int> get_gainable_copies_of_haplotype(const genome& g, int hap, int cn_max);
+// The chromosome gain rate of the genome changes as the copy numbers change, due to the upper limit on total copy number:
+// a haplotype keeps its gain rate while at least one of its copies can be gained
 void update_chr_gain_rate(genome& g, int c, vector<double>& gain_rates, int cn_max, int debug);
 void update_chr_loss_rate(genome& g, int c, vector<double>& loss_rates, int debug);
 
@@ -156,6 +162,8 @@ int get_haplotype_of_copy(const genome& g, int copy);
 vector<int> get_copies_of_haplotype(const genome& g, int hap);
 // Randomly choose one copy of haplotype hap, used in generating chromosome gain/loss
 int select_copy_of_haplotype(const genome& g, int hap, const Rng& rng);
+// Randomly choose one copy of haplotype hap that can be gained, used in generating chromosome gain
+int select_gainable_copy_of_haplotype(const genome& g, int hap, int cn_max, const Rng& rng);
 // Randomly choose a non-empty copy of a chromosome (no longer used by cnets)
 void select_haplotype(genome& g, int& c, const Rng& rng);
 // Randomly select a haplotype of a chromosome with the chosen segments, used in generating site duplication/deletion

@@ -60,7 +60,10 @@ Event rates
   rates are per haplotype, like the site-level ones and like `cnetml`'s
   model 3: each of the two haplotypes of each chromosome is gained or
   lost at that rate, as long as a copy of it is left, however many
-  copies there are.
+  copies there are. A gain copies one copy of the haplotype, so every
+  site on it goes up by the number of times that copy carries it; only
+  copies that keep every site within `--cn_max` can be gained, and a
+  haplotype with none of them has no gain rate.
 
 :::{note}
 `cnets` has no `--cn_type` selector — that flag (and the r1-r5 grouping

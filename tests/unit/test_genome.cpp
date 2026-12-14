@@ -89,3 +89,83 @@ TEST_CASE("a chromosome can still change while any copy of it is left", "[genome
     CHECK(rates.gain[NUM_CHR] == RATE);
     CHECK(rates.loss[NUM_CHR] == RATE);
 }
+
+
+namespace {
+
+// Give chromosome 1 the copies a (haplotype A, g.chrs[0]) and b (haplotype B,
+// g.chrs[NUM_CHR]), each a list of the sites it carries, and recount the copy numbers.
+void set_chromosome_1(genome& g, const std::vector<int>& chr_lengths,
+                      const std::vector<int>& a, const std::vector<int>& b){
+    g.chrs[0].clear();
+    for(int site : a) g.chrs[0].push_back(segment(0, site));
+    g.chrs[NUM_CHR].clear();
+    for(int site : b) g.chrs[NUM_CHR].push_back(segment(NUM_CHR, site));
+    g.calculate_cn(chr_lengths, 0);
+    g.calculate_allele_cn(0);
+}
+
+// Whether gaining one of the copies of haplotype hap works, each tried on its own
+// copy of the genome, and leaves every site of chromosome 1 within cn_max.
+bool some_copy_can_be_gained(const genome& g, const std::vector<int>& chr_lengths,
+                             int hap, int cn_max){
+    for(int copy : get_copies_of_haplotype(g, hap)){
+        genome trial(g);
+        if(generate_chr_gain(trial, copy, cn_max, 0) != 1) continue;
+        trial.calculate_cn(chr_lengths, 0);
+        bool within = true;
+        for(const auto& site_cn : trial.cn_profile[0]) within = within && site_cn.second <= cn_max;
+        if(within) return true;
+    }
+    return false;
+}
+
+}  // namespace
+
+
+TEST_CASE("a haplotype can be gained when one of its copies fits under cn_max", "[genome]"){
+    // A gain copies one copy of a chromosome: each site it carries goes up by the
+    // number of times that copy carries it. Chromosome 1 has two sites here.
+    const std::vector<int> chr_lengths(NUM_CHR, 2);
+    genome g(chr_lengths, NORM_PLOIDY);
+
+    SECTION("sites at 4 and 2, haplotype A without the first site: A can be gained"){
+        // Copying A gives 4 and 3, within cn_max 4; copying B would give 8 and 3.
+        set_chromosome_1(g, chr_lengths, {1}, {0, 0, 0, 0, 1});
+        ChrRates rates = chromosome_rates(g, chr_lengths);
+        CHECK(rates.gain[0] == RATE);
+        CHECK(rates.gain[NUM_CHR] == 0.0);
+        CHECK(some_copy_can_be_gained(g, chr_lengths, 0, CN_MAX));
+    }
+
+    SECTION("a copy that carries a duplicated site adds two copies there"){
+        // A carries the first site twice: copying A gives 5 at that site, B gives 4.
+        set_chromosome_1(g, chr_lengths, {0, 0, 1}, {0, 1});
+        ChrRates rates = chromosome_rates(g, chr_lengths);
+        CHECK(rates.gain[0] == 0.0);
+        CHECK(rates.gain[NUM_CHR] == RATE);
+        CHECK_FALSE(some_copy_can_be_gained(g, chr_lengths, 0, CN_MAX));
+        CHECK(some_copy_can_be_gained(g, chr_lengths, NUM_CHR, CN_MAX));
+    }
+}
+
+
+TEST_CASE("the gain rate and the gain itself use the same copy-number cap", "[genome]"){
+    // For each cn_max, a haplotype has a gain rate exactly when a gain of one of
+    // its copies is applied. Before, with cn_max 3 the rate allowed a gain from
+    // two copies (2 + 1 <= 3) but the gain was rejected (2 x 2 > 3).
+    const std::vector<int> chr_lengths(NUM_CHR, 2);
+    for(int cn_max : {2, 3, 4}){
+        genome g(chr_lengths, NORM_PLOIDY);
+        const int nsite = std::accumulate(chr_lengths.begin(), chr_lengths.end(), 0);
+        std::vector<double> dup(nsite, 0.0), del(nsite, 0.0), types;
+        std::vector<double> gain(2 * NUM_CHR, 0.0), loss(2 * NUM_CHR, 0.0);
+        g.calculate_cn(chr_lengths, 0);
+        g.calculate_allele_cn(0);
+        get_total_rates_haplotype_specific(g, dup, del, gain, loss, types,
+                                           {0.0, 0.0, RATE, RATE, 0.0}, BOUNDA, cn_max, 0);
+        INFO("cn_max " << cn_max);
+        CHECK((gain[0] > 0.0) == some_copy_can_be_gained(g, chr_lengths, 0, cn_max));
+        CHECK((gain[0] > 0.0) == (cn_max >= 3));
+    }
+}

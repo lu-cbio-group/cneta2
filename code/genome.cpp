@@ -635,15 +635,47 @@ int get_max_cn_chr_all_copies(genome& g, int c, int debug){
 }
 
 
+// Whether copy `copy` of a chromosome can be gained: it holds segments, and adding
+// the copies it carries of each site to that site's current total keeps every site
+// within cn_max. A copy that carries a site twice (after a duplication) adds 2 there.
+// Uses g.cn_profile, so it must be up to date. The rate (update_chr_gain_rate) and
+// the event (generate_chr_gain) use this one check. [changed: the rate allowed a gain
+// while the highest total on any copy + 1 <= cn_max, the event while twice the highest
+// total on the chosen copy <= cn_max, so with --cn_max 3 every gain from two copies
+// was rejected]
+bool can_gain_copy(const genome& g, int copy, int cn_max){
+    if(g.chrs[copy].empty()) return false;
+    map<int, int> added;   // seg_id -> copies of it on this chromosome copy
+    for(const segment& s : g.chrs[copy]) added[s.seg_id]++;
+    const auto chr_cn = g.cn_profile.find(copy % NUM_CHR);
+    for(const auto& [seg_id, n] : added){
+        int current = 0;
+        if(chr_cn != g.cn_profile.end()){
+            const auto cn = chr_cn->second.find(seg_id);
+            if(cn != chr_cn->second.end()) current = cn->second;
+        }
+        if(current + n > cn_max) return false;
+    }
+    return true;
+}
+
+
+// The copies of haplotype hap that can be gained (see can_gain_copy).
+vector<int> get_gainable_copies_of_haplotype(const genome& g, int hap, int cn_max){
+    vector<int> copies;
+    for(int copy : get_copies_of_haplotype(g, hap)){
+        if(can_gain_copy(g, copy, cn_max)) copies.push_back(copy);
+    }
+    return copies;
+}
+
+
+// A haplotype keeps its gain rate while at least one of its copies can be gained.
 void update_chr_gain_rate(genome& g, int c, vector<double>& gain_rates, int cn_max, int debug){
-    double max_cn_c = get_max_cn_chr_all_copies(g, c, debug);
-    // double max_snum = get_max_seg_num_chr(g, c);
-    // max_cn_c <= 0 -- all segments on chr c have been lost
-    if(max_cn_c <= 0 || (max_cn_c + 1) > cn_max){
-    // if(max_cn_c <= 0 || 2 * max_cn_c > cn_max){
-        // both haplotypes of chr c
-        gain_rates[c % NUM_CHR] = 0.0;
-        gain_rates[c % NUM_CHR + NUM_CHR] = 0.0;
+    for(int hap = c % NUM_CHR; hap < 2 * NUM_CHR; hap += NUM_CHR){   // haplotypes A and B
+        if(get_gainable_copies_of_haplotype(g, hap, cn_max).empty()){
+            gain_rates[hap] = 0.0;
+        }
     }
 }
 
@@ -904,6 +936,14 @@ vector<int> get_copies_of_haplotype(const genome& g, int hap){
 // A chromosome-level event hits haplotype hap: pick one of its copies at random.
 int select_copy_of_haplotype(const genome& g, int hap, const Rng& rng){
     vector<int> copies = get_copies_of_haplotype(g, hap);
+    assert(!copies.empty());
+    return copies[rng(copies.size())];
+}
+
+
+// A chromosome gain hits haplotype hap: pick one of the copies that can be gained.
+int select_gainable_copy_of_haplotype(const genome& g, int hap, int cn_max, const Rng& rng){
+    vector<int> copies = get_gainable_copies_of_haplotype(g, hap, cn_max);
     assert(!copies.empty());
     return copies[rng(copies.size())];
 }
@@ -1225,8 +1265,7 @@ int generate_deletion(genome& g, int c, int seg_id, int mean_del_size, int model
 
 
 int generate_chr_gain(genome& g, int c, int cn_max, int debug){
-    double max_cn_c = get_max_cn_chr(g, c, debug);
-    if(max_cn_c <= 0 || 2 * max_cn_c > cn_max){
+    if(!can_gain_copy(g, c, cn_max)){
         return 0;
     }
 
