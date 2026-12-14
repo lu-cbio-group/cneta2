@@ -166,8 +166,9 @@ Mutation types (`cn_type`)
   With model 3, `is_bin 0` and `incl_all 0`, a site that is normal in
   every sample is still listed if it has a site-level change once the
   chromosome-level change is split off (normal copy numbers on a gained
-  chromosome), and with `cn_type` 3 or 4 one site is listed for a
-  chromosome with no other site, for its chromosome-level term. The
+  chromosome), and with `cn_type` 3 or 4, when the data have
+  chromosome-level changes, one site is listed for a chromosome with no
+  other site, for its chromosome-level term. The
   remaining invariant sites enter as all-normal sites, so `incl_all 0`
   and `1` give the same likelihood.
 

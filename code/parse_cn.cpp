@@ -1907,7 +1907,10 @@ void read_data_var_regions_by_chr_change(map<int, vector<vector<int>>>& data_cha
     // --incl_all give the same likelihood (#49)
     if(!input_property.is_bin && !input_property.incl_all){
         const int cn_type = input_property.cn_type;
-        const int keep_chr_terms = !input_property.is_rcn && (cn_type == EXCLUDE_SEG || cn_type == EXCLUDE_WGD || cn_type == ALL);
+        // the same condition as cnetml's max_chr_change > 0, which switches the
+        // likelihood's chromosome-level terms on (set_pmat_decomp_dim)
+        const bool any_chr_change = any_of(input_data.chr_max_change.begin(), input_data.chr_max_change.end(), [](int x){ return x > 0; });
+        const int keep_chr_terms = !input_property.is_rcn && (cn_type == EXCLUDE_SEG || cn_type == EXCLUDE_WGD || cn_type == ALL) && any_chr_change;
         // num_invar_bins keeps counting every bin that is normal in every sample,
         // for the input checks; the likelihood scores only the bins not listed
         // here as all-normal sites

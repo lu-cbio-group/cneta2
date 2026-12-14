@@ -175,6 +175,40 @@ def test_all_normal_input_is_rejected_with_either_incl_all(incl_all, tmp_path,
     assert_clean_rejection(result, mentions="no variant segments")
 
 
+def test_no_site_is_kept_for_chromosome_terms_the_likelihood_does_not_have(
+        tmp_path, data_dir, cnetml, run):
+    """The input is normal everywhere except one site on chromosome 6 in
+    sample 1 (3 copies), so no chromosome-level change is inferred and the
+    likelihood has no chromosome-level terms. With --incl_all 0, only that
+    site is listed: before, one normal site of each of the other 21
+    chromosomes was listed too, for terms that are never scored, and mode 4
+    reconstructed 22 sites. Both --incl_all settings must still score the
+    same."""
+    rows = [line.split() for line in (data_dir / "tiny-cn.txt").read_text().splitlines()]
+    first_site_chr6 = min(int(site) for _, chrom, site, _ in rows if chrom == "6")
+    text = "".join(
+        "\t".join([sample, chrom, site,
+                   "3" if (sample, chrom, int(site)) == ("1", "6", first_site_chr6) else "2"]) + "\n"
+        for sample, chrom, site, _ in rows)
+    cn_file = _write_gz(tmp_path / "one-change-cn.txt.gz", text)
+    model3 = {"-d": 3, "--cn_type": 3, "--chr_gain_rate": 0.001, "--chr_loss_rate": 0.001}
+    files = dict(cn_file=cn_file, times_file=data_dir / "tiny-rel-times.txt",
+                 tree_file=data_dir / "tiny-tree.txt")
+
+    scores = {}
+    for incl_all in (1, 0):
+        result = run([cnetml, *cli.cnetml_score_args(**files, **model3, **{"--incl_all": incl_all})])
+        result.assert_ok()
+        scores[incl_all] = parse_scored_logl(result.stdout)
+    assert scores[0] == pytest.approx(scores[1], rel=LOGL_TOLERANCE)
+
+    result = run([cnetml, *cli.cnetml_asr_args(**files, out_file=tmp_path / "asr",
+                                               **model3, **{"--incl_all": 0})])
+    result.assert_ok()
+    assert "maximum number of chromosome gain/loss events on one chromosome is 0" in result.stdout
+    assert "Mode 4 reconstructs ancestral states for 1 variable input sites" in result.stdout
+
+
 def test_model3_chromosome_only_scores_with_or_without_invariant_sites(
         data_dir, cnetml, run):
     """--cn_type 1 scores chromosome-level changes only, so every chromosome
