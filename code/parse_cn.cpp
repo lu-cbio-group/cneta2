@@ -1480,7 +1480,7 @@ vector<vector<int>> get_all_segs(const vector<vector<vector<int>>>& s_info, int 
 }
 
 
-int list_left_out_bins_that_change(vector<vector<int>>& segs, const vector<vector<vector<int>>>& s_info, const vector<vector<CN_CHANGE>>& s_info_change, int is_total, int keep_chr_terms, int& num_invar_bins){
+int list_left_out_bins_that_change(vector<vector<int>>& segs, const vector<vector<vector<int>>>& s_info, const vector<vector<CN_CHANGE>>& s_info_change, int is_total, int keep_chr_terms){
     const int num_total_bins = s_info.empty() ? 0 : s_info[0].size();
     const int normal = is_total ? 0 : NO_CHANGE_HAPLOTYPE;
 
@@ -1506,7 +1506,6 @@ int list_left_out_bins_that_change(vector<vector<int>>& segs, const vector<vecto
     }
 
     sort(segs.begin(), segs.end(), [](const vector<int>& a, const vector<int>& b){ return a[1] < b[1]; });
-    num_invar_bins -= n_listed;
     return n_listed;
 }
 
@@ -1909,7 +1908,11 @@ void read_data_var_regions_by_chr_change(map<int, vector<vector<int>>>& data_cha
     if(!input_property.is_bin && !input_property.incl_all){
         const int cn_type = input_property.cn_type;
         const int keep_chr_terms = !input_property.is_rcn && (cn_type == EXCLUDE_SEG || cn_type == EXCLUDE_WGD || cn_type == ALL);
-        int n_listed = list_left_out_bins_that_change(segs, s_info, s_info_change, input_property.is_total, keep_chr_terms, input_data.num_invar_bins);
+        // num_invar_bins keeps counting every bin that is normal in every sample,
+        // for the input checks; the likelihood scores only the bins not listed
+        // here as all-normal sites
+        int n_listed = list_left_out_bins_that_change(segs, s_info, s_info_change, input_property.is_total, keep_chr_terms);
+        input_data.num_listed_normal_bins = n_listed;
         if(n_listed > 0){
             cout << "Listing " << n_listed << " of the left-out normal bins as sites: they have a site-level change after the split into chromosome-level and site-level changes, or carry the chromosome-level term of a chromosome with no other site" << endl;
         }

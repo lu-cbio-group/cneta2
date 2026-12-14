@@ -324,10 +324,10 @@ vector<vector<int>> get_all_segs(const vector<vector<vector<int>>>& s_info, int 
  * @param s_info_change The copy number changes of every bin, per sample, after the split.
  * @param is_total 1 for total copy number (normal change 0), 0 for haplotype-specific states (normal change NO_CHANGE_HAPLOTYPE).
  * @param keep_chr_terms 1 if the likelihood has chromosome-level terms.
- * @param num_invar_bins Number of left-out bins; lowered by the number listed again.
- * @return The number of bins listed again.
+ * @return The number of bins listed again (INPUT_DATA::num_listed_normal_bins); the
+ * likelihood scores the other left-out bins as all-normal sites.
  */
-int list_left_out_bins_that_change(vector<vector<int>>& segs, const vector<vector<vector<int>>>& s_info, const vector<vector<CN_CHANGE>>& s_info_change, int is_total, int keep_chr_terms, int& num_invar_bins);
+int list_left_out_bins_that_change(vector<vector<int>>& segs, const vector<vector<vector<int>>>& s_info, const vector<vector<CN_CHANGE>>& s_info_change, int is_total, int keep_chr_terms);
 
 /**
  * @brief Read the input copy number file and merge bins into segments if specified

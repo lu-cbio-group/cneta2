@@ -1036,18 +1036,14 @@ TEST_CASE("incl_all 0 lists the normal bins that model 3 cannot score as all-nor
 
     SECTION("bin 1 has a site-level change, and bin 2 carries chromosome 2's chromosome-level term"){
         std::vector<std::vector<int>> segs{{1, 0, 0, 1, 1}};
-        int num_invar_bins = 3;
-        CHECK(list_left_out_bins_that_change(segs, s_info, s_info_change, 1, 1, num_invar_bins) == 2);
+        CHECK(list_left_out_bins_that_change(segs, s_info, s_info_change, 1, 1) == 2);
         CHECK(first_bins(segs) == std::vector<int>{0, 1, 2});
         CHECK(segs[1] == std::vector<int>{1, 1, 1, 2, 2});
-        CHECK(num_invar_bins == 1);
     }
 
     SECTION("without chromosome-level terms only bin 1 is listed"){
         std::vector<std::vector<int>> segs{{1, 0, 0, 1, 1}};
-        int num_invar_bins = 3;
-        CHECK(list_left_out_bins_that_change(segs, s_info, s_info_change, 1, 0, num_invar_bins) == 1);
+        CHECK(list_left_out_bins_that_change(segs, s_info, s_info_change, 1, 0) == 1);
         CHECK(first_bins(segs) == std::vector<int>{0, 1});
-        CHECK(num_invar_bins == 2);
     }
 }

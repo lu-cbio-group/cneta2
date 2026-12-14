@@ -149,6 +149,32 @@ def test_leaving_the_invariant_sites_out_scores_the_same(model, cn_type, cn_file
     )
 
 
+@pytest.mark.parametrize("incl_all", [1, 0])
+def test_all_normal_input_is_rejected_with_either_incl_all(incl_all, tmp_path,
+                                                          data_dir, cnetml, run):
+    """Input with normal copy numbers everywhere has nothing to build a tree
+    from. With --incl_all 0, model 3 lists some normal sites again (#49);
+    the input check must still count every normal site, as with --incl_all 1.
+    Before, it counted only the sites left out (28 of 50) and let the run go
+    on."""
+    rows = []
+    for line in (data_dir / "tiny-cn.txt").read_text().splitlines():
+        sample, chrom, site, _ = line.split()
+        rows.append("\t".join([sample, chrom, site, "2"]))
+    cn_file = _write_gz(tmp_path / "all-normal-cn.txt.gz", "\n".join(rows) + "\n")
+    result = run([
+        cnetml,
+        *cli.cnetml_score_args(
+            cn_file=cn_file,
+            times_file=data_dir / "tiny-rel-times.txt",
+            tree_file=data_dir / "tiny-tree.txt",
+            **{"-d": 3, "--cn_type": 3, "--incl_all": incl_all,
+               "--chr_gain_rate": 0.001, "--chr_loss_rate": 0.001},
+        ),
+    ])
+    assert_clean_rejection(result, mentions="no variant segments")
+
+
 def test_model3_chromosome_only_scores_with_or_without_invariant_sites(
         data_dir, cnetml, run):
     """--cn_type 1 scores chromosome-level changes only, so every chromosome

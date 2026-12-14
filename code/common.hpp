@@ -134,7 +134,11 @@ inline void print_input_property(const INPUT_PROPERTY& p) {
 // obtained from input copy number file
 // wrapped in a struct for easier access and passing to functions during data parsing
 struct INPUT_DATA{
-    int num_invar_bins;
+    int num_invar_bins;   // bins with normal copy numbers in every sample
+    // of these, the bins listed as sites again under model 3 with --is_bin 0
+    // --incl_all 0 (see list_left_out_bins_that_change); the likelihood scores
+    // the other num_invar_bins - num_listed_normal_bins as all-normal sites
+    int num_listed_normal_bins = 0;
     int num_total_bins;
     int seg_size;  // Nchar
 
@@ -148,6 +152,7 @@ struct INPUT_DATA{
 inline std::ostream& operator<<(std::ostream& os, const INPUT_DATA& d) {
     os << "INPUT_DATA {\n";
     os << "  num_invar_bins = " << d.num_invar_bins << "\n";
+    os << "  num_listed_normal_bins = " << d.num_listed_normal_bins << "\n";
     os << "  num_total_bins = " << d.num_total_bins << "\n";
     os << "  seg_size (Nchar) = " << d.seg_size << "\n";
 

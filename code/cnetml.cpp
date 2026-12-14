@@ -1964,6 +1964,13 @@ int main(int argc, char** const argv){
         cout << "There are no variant segments in the input data!" << endl;
         exit(EXIT_FAILURE);
     }
+    // the invariant bins that the site list leaves out; the likelihood scores
+    // each as one all-normal site when correct_bias is 1 (#49)
+    num_invar_bins -= input_data.num_listed_normal_bins;
+    if(input_data.num_listed_normal_bins > 0){
+        cout << "Of these, " << input_data.num_listed_normal_bins << " are listed as sites and "
+             << num_invar_bins << " are scored as all-normal sites" << endl;
+    }
 
     if(is_rcn && !(cn_type == ONLY_SEG)){
         cout << "Relative copy number input only supports rate estimation at segment level!" << endl;
