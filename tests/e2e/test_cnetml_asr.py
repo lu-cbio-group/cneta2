@@ -88,7 +88,7 @@ def test_different_edge_rates_change_the_reconstruction(asr, edges, tmp_path):
 @pytest.mark.parametrize("is_bin, incl_all, what", [
     (1, 0, "33 merged segments"),
     (1, 1, "33 merged segments"),
-    (0, 0, "9 variable input sites"),
+    (0, 0, "9 retained input sites (41 sites normal in every sample were left out)"),
     (0, 1, "50 input sites"),
 ])
 def test_the_log_says_what_mode_4_reconstructs(asr, is_bin, incl_all, what):
@@ -99,6 +99,22 @@ def test_the_log_says_what_mode_4_reconstructs(asr, is_bin, incl_all, what):
     result, _ = asr(f"bins{is_bin}-all{incl_all}", **{"--is_bin": is_bin, "--incl_all": incl_all})
     result.assert_ok()
     assert f"Mode 4 reconstructs ancestral states for {what}" in result.stdout
+
+
+def test_the_log_says_mode_4_leaves_out_the_unlisted_normal_sites(asr):
+    """With --cn_type 3 and --incl_all 0, model 3 lists 18 of the 41 sites
+    with normal copy numbers in every sample again (#49), so mode 4
+    reconstructs 9 + 18 = 27 sites. The other 23 get no term in mode 4,
+    neither in the reconstruction nor in its log-likelihood; the log used to
+    say they were "scored as all-normal sites", as in the other modes."""
+    result, _ = asr("type3", **{"--cn_type": 3, "--incl_all": 0,
+                                "--chr_gain_rate": 0.001, "--chr_loss_rate": 0.001})
+    result.assert_ok()
+    assert ("Of the 41 invariant sites, 18 are listed as sites and 23 are left out "
+            "of the ancestral-state reconstruction and its reported log-likelihood") in result.stdout
+    assert ("Mode 4 reconstructs ancestral states for 27 retained input sites "
+            "(23 sites normal in every sample were left out)") in result.stdout
+    assert "scored as all-normal" not in result.stdout
 
 
 @pytest.mark.parametrize("overrides, message", [

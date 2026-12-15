@@ -1978,6 +1978,9 @@ int main(int argc, char** const argv){
         cout << "There are no variant segments in the input data!" << endl;
         exit(EXIT_FAILURE);
     }
+    // the invariant bins that the site list leaves out; the likelihood scores
+    // each as one all-normal site when correct_bias is 1 (#49)
+    num_invar_bins -= input_data.num_listed_normal_bins;
 
     if(is_rcn && !(cn_type == ONLY_SEG)){
         cout << "Relative copy number input only supports rate estimation at segment level!" << endl;
@@ -2028,6 +2031,22 @@ int main(int argc, char** const argv){
             if(max_wgd_data > 0){
                 cout << "Warning: a sample has " << max_wgd_data << " WGD(s) (from its mean copy number, or from --meta_file), "
                      << "but --cn_type " << cn_type << " does not model WGD. Consider --cn_type 2 or 4." << endl;
+            }
+        }
+
+        // With --is_bin 0 --incl_all 0 some invariant sites are listed again (#49).
+        // Say what happens to the others: mode 4 reconstructs the listed sites
+        // only; the other modes score each as one all-normal site, but only when
+        // the likelihood has site-level terms (correct_bias is 1 here).
+        if(input_data.num_listed_normal_bins > 0){
+            cout << "Of the " << input_data.num_listed_normal_bins + num_invar_bins << " invariant sites, "
+                 << input_data.num_listed_normal_bins << " are listed as sites and " << num_invar_bins;
+            if(mode == 4){
+                cout << " are left out of the ancestral-state reconstruction and its reported log-likelihood" << endl;
+            }else if(max_site_change > 0){
+                cout << " are scored as all-normal sites" << endl;
+            }else{
+                cout << " are left out: the likelihood has no site-level terms" << endl;
             }
         }
     }
@@ -2249,14 +2268,18 @@ int main(int argc, char** const argv){
             }
         }
 
-        // With --is_bin 0 --incl_all 0 only the variable sites were read; mode 4 adds
-        // no term for the invariant ones. With --is_bin 1 every segment was read.
-        bool variable_sites_only = (!is_bin && !incl_all);
-        cout << "Mode 4 reconstructs ancestral states for " << Nchar
-             << (is_bin ? " merged segments (runs of normal bins included)"
-                        : (variable_sites_only ? " variable input sites (the invariant sites were left out)"
-                                               : " input sites"))
-             << endl;
+        // With --is_bin 0 --incl_all 0 the site list holds the variable sites, and
+        // under model 3 also the invariant sites listed again (#49); mode 4 adds no
+        // term for the invariant sites left out. With --is_bin 1 every segment was read.
+        bool sites_left_out = (!is_bin && !incl_all);
+        cout << "Mode 4 reconstructs ancestral states for " << Nchar;
+        if(is_bin){
+            cout << " merged segments (runs of normal bins included)" << endl;
+        }else if(sites_left_out){
+            cout << " retained input sites (" << num_invar_bins << " sites normal in every sample were left out)" << endl;
+        }else{
+            cout << " input sites" << endl;
+        }
 
         // only internal nodes
         vector<int> inodes = get_inodes_bottom_up(tree, debug);
