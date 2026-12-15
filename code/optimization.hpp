@@ -495,8 +495,8 @@ inline int rlc_shared_param_count(const evo_tree& rtree, int cons, int n_types_p
 // rlc_penalized_score above. K*n_types_per_edge is the number of free parameters unlocked
 // by the accepted shift edges (see rlc_penalized_score's original comment for why
 // n_types_per_edge must multiply K). n_sites (lnl_type.n_sites_for_ic) is the number of
-// sites that enter the likelihood (with --cn_type 1 under model 3: the chromosome-level
-// and WGD terms, see rlc_ic_n_unit), used as BIC's sample size. `score` is
+// sites that enter the likelihood (with --cn_type 1 under model 3: the scored
+// chromosomes, see rlc_ic_n_unit), used as BIC's sample size. `score` is
 // "higher is better" (negated IC) for whichever of AIC/BIC opt_type.rlc_criterion selects,
 // so existing comparison code (pick_best_improving, sorting) keeps working unchanged; aic
 // and bic are both always computed so callers can log/report the non-selected criterion
@@ -533,10 +533,11 @@ inline RlcIC compute_rlc_ic(double nlnl, int K, int n_types_per_edge, int n_site
 }
 
 // What BIC's sample size counts: the sites, or with --cn_type 1 under model 3 (no
-// site-level likelihood) the chromosome-level terms and the WGD term.
+// site-level likelihood) the chromosomes scored by the chromosome-level term. The WGD
+// term is in the likelihood but not counted (see n_sites_for_ic in cnetml.cpp).
 inline const char* rlc_ic_n_unit(const LNL_TYPE& lnl_type){
     return (lnl_type.model == DECOMP && lnl_type.cn_type == EXCLUDE_SEG)
-               ? "chromosome-level and WGD terms" : "sites";
+               ? "scored chromosomes" : "sites";
 }
 
 // One line per search run saying what the criteria count, so that a reader of the log
@@ -567,6 +568,21 @@ inline int pick_best_improving(int n, const vector<char>& evaluated, const vecto
         if(better || tie_but_smaller) best = i;
     }
     return best;
+}
+
+// Repeats an optimisation step until its score (a log-likelihood) reaches target.
+// Stops early when a step gains less than min_gain over the score before it: a
+// converged optimiser started again from the same point returns the same score,
+// so without this the loop would never end when target is out of reach.
+// score is the score before the first step; returns the score of the last step.
+inline double optimize_until(const std::function<double()>& step, double score, double target, double min_gain){
+    while(score < target){
+        double next = step();
+        bool gained = next - score >= min_gain;
+        score = next;
+        if(!gained) break;
+    }
+    return score;
 }
 
 // Outer stepwise greedy search for shift edges under ML-RLC.

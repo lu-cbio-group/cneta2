@@ -232,6 +232,83 @@ TEST_CASE("assigning a tree to itself changes nothing", "[evo_tree]"){
     REQUIRE(neighbours_point_into(tree));
 }
 
+// --------------------------------------------------------------------------
+// The kept trees in the last stage of hill climbing
+// --------------------------------------------------------------------------
+
+namespace {
+
+// Three kept trees, scores -10 (best), -20, -30 (worst), stored out of
+// order so that tree index and rank differ.
+struct KeptTrees {
+    std::vector<evo_tree> trees;
+    std::vector<double> scores{-20.0, -10.0, -30.0};
+    std::vector<int> order{1, 0, 2};   // best first
+
+    KeptTrees(){
+        evo_tree tree = read_tree_info(data_path("tiny-tree.txt"), NS);
+        for(double s : scores){
+            tree.score = s;
+            trees.push_back(tree);
+        }
+    }
+};
+
+evo_tree candidate_with_score(double score){
+    evo_tree tree = read_tree_info(data_path("tiny-tree-alt.txt"), NS);
+    tree.score = score;
+    return tree;
+}
+
+}  // namespace
+
+TEST_CASE("a tree better than the worst kept tree replaces the worst", "[tree_op]"){
+    KeptTrees kept;
+    const evo_tree candidate = candidate_with_score(-15.0);
+
+    REQUIRE_FALSE(replace_worst_kept_tree(kept.trees, kept.scores, kept.order, candidate));
+
+    REQUIRE(kept.scores == std::vector<double>{-20.0, -10.0, -15.0});
+    REQUIRE(kept.trees[2].score == -15.0);
+    REQUIRE(create_tree_string_uniq(kept.trees[2]) == create_tree_string_uniq(candidate));
+    REQUIRE(kept.order == std::vector<int>{1, 2, 0});
+}
+
+TEST_CASE("a new best tree replaces the worst and is reported", "[tree_op]"){
+    KeptTrees kept;
+    const evo_tree candidate = candidate_with_score(-5.0);
+
+    REQUIRE(replace_worst_kept_tree(kept.trees, kept.scores, kept.order, candidate));
+
+    // The former best tree is still kept.
+    REQUIRE(kept.scores == std::vector<double>{-20.0, -10.0, -5.0});
+    REQUIRE(kept.order == std::vector<int>{2, 1, 0});
+}
+
+TEST_CASE("a tree worse than every kept tree changes nothing", "[tree_op]"){
+    KeptTrees kept;
+    const evo_tree candidate = candidate_with_score(-40.0);
+
+    REQUIRE_FALSE(replace_worst_kept_tree(kept.trees, kept.scores, kept.order, candidate));
+
+    REQUIRE(kept.scores == std::vector<double>{-20.0, -10.0, -30.0});
+    REQUIRE(kept.order == std::vector<int>{1, 0, 2});
+}
+
+TEST_CASE("the perturbation count starts again only after the best score gains min_gain", "[tree_op]"){
+    double count_start = -100.0;
+
+    // Gains smaller than 0.001 add up until together they reach it.
+    REQUIRE_FALSE(restart_perturbation_count(-99.9996, count_start, 0.001));
+    REQUIRE_FALSE(restart_perturbation_count(-99.9992, count_start, 0.001));
+    REQUIRE(restart_perturbation_count(-99.9989, count_start, 0.001));
+    REQUIRE(count_start == -99.9989);
+
+    // The next gain is measured from the new start.
+    REQUIRE_FALSE(restart_perturbation_count(-99.9985, count_start, 0.001));
+    REQUIRE(count_start == -99.9989);
+}
+
 TEST_CASE("delete_neighbors empties every node, and they can be rebuilt", "[evo_tree]"){
     evo_tree tree = read_tree_info(data_path("tiny-tree.txt"), NS);
     tree.generate_neighbors();

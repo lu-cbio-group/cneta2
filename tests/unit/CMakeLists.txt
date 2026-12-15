@@ -28,6 +28,7 @@ endif()
 
 add_executable(cneta_unit_tests
     test_stats.cpp
+    test_genome.cpp
     test_model.cpp
     test_parse_cn.cpp
     test_tree_op.cpp
@@ -37,6 +38,7 @@ add_executable(cneta_unit_tests
     test_state_decomp.cpp
     test_state.cpp
     test_likelihood_scale.cpp
+    test_nni.cpp
 )
 
 target_link_libraries(cneta_unit_tests PRIVATE cneta_core Catch2::Catch2WithMain)
