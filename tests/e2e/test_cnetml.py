@@ -111,6 +111,14 @@ def test_leaving_the_invariant_sites_out_keeps_the_bias_correction(
         expected["mode2_logl"]["tiny-tree.txt"], rel=LOGL_TOLERANCE)
 
 
+# How many of the 41 sites with normal copy numbers in every sample incl_all 0
+# lists again under model 3 (0: none, and no log line)
+LISTED_NORMAL_SITES = {
+    (3, "tiny-cn.txt.gz"): 18, (3, "tiny-haplotype-cn.txt.gz"): 17,
+    (4, "tiny-cn.txt.gz"): 17, (4, "tiny-haplotype-cn.txt.gz"): 16,
+}
+
+
 @pytest.mark.parametrize("model, cn_type", [
     (2, 0), (3, 0), (3, 2), (3, 3), (3, 4),
 ])
@@ -126,7 +134,11 @@ def test_leaving_the_invariant_sites_out_scores_the_same(model, cn_type, cn_file
     same under both. Under model 3 a site with normal copy numbers can still
     have a site-level change once a chromosome-level change is split off, and
     a chromosome needs one listed site to keep its chromosome-level term;
-    with incl_all 0 such sites are listed too (#49)."""
+    with incl_all 0 such sites are listed too (#49). With --cn_type 3 on
+    tiny-cn.txt.gz that is 18 sites: 3 with a site-level change and 15 for
+    chromosomes with no other listed site. The log line with that count
+    shows the test covers the listing."""
+    listed = LISTED_NORMAL_SITES.get((cn_type, cn_file), 0) if model == 3 else 0
     scores = {}
     for incl_all in (1, 0):
         result = run([
@@ -143,6 +155,12 @@ def test_leaving_the_invariant_sites_out_scores_the_same(model, cn_type, cn_file
         ]).assert_ok()
         scores[incl_all] = parse_scored_logl(result.stdout)
 
+    # result is the incl_all 0 run
+    if listed:
+        assert (f"Of the 41 invariant sites, {listed} are listed as sites and "
+                f"{41 - listed} are scored as all-normal sites") in result.stdout
+    else:
+        assert "are listed as sites" not in result.stdout
     assert scores[0] == pytest.approx(scores[1], rel=LOGL_TOLERANCE), (
         f"model {model}, cn_type {cn_type}: incl_all 0 scores {scores[0]}, "
         f"incl_all 1 scores {scores[1]}"
@@ -152,11 +170,11 @@ def test_leaving_the_invariant_sites_out_scores_the_same(model, cn_type, cn_file
 @pytest.mark.parametrize("incl_all", [1, 0])
 def test_all_normal_input_is_rejected_with_either_incl_all(incl_all, tmp_path,
                                                           data_dir, cnetml, run):
-    """Input with normal copy numbers everywhere has nothing to build a tree
-    from. With --incl_all 0, model 3 lists some normal sites again (#49);
-    the input check must still count every normal site, as with --incl_all 1.
-    Before, it counted only the sites left out (28 of 50) and let the run go
-    on."""
+    """All 50 sites are set to copy number 2, so there is nothing to build a
+    tree from, and cnetml must reject the input with either --incl_all. The
+    input check counts every normal site, whether or not model 3 lists it
+    again with --incl_all 0 (#49); here nothing is listed, as no
+    chromosome-level or site-level change is inferred."""
     rows = []
     for line in (data_dir / "tiny-cn.txt").read_text().splitlines():
         sample, chrom, site, _ = line.split()
@@ -206,7 +224,8 @@ def test_no_site_is_kept_for_chromosome_terms_the_likelihood_does_not_have(
                                                **model3, **{"--incl_all": 0})])
     result.assert_ok()
     assert "maximum number of chromosome gain/loss events on one chromosome is 0" in result.stdout
-    assert "Mode 4 reconstructs ancestral states for 1 variable input sites" in result.stdout
+    assert ("Mode 4 reconstructs ancestral states for 1 retained input sites "
+            "(49 sites normal in every sample were left out)") in result.stdout
 
 
 def test_model3_chromosome_only_scores_with_or_without_invariant_sites(

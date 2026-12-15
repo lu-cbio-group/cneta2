@@ -169,9 +169,11 @@ Mutation types (`cn_type`)
   chromosome-level change is split off (normal copy numbers on a gained
   chromosome), and with `cn_type` 3 or 4, when the data have
   chromosome-level changes, one site is listed for a chromosome with no
-  other site, for its chromosome-level term. The
-  remaining invariant sites enter as all-normal sites, so `incl_all 0`
-  and `1` give the same likelihood.
+  other site, for its chromosome-level term. When the likelihood has
+  site-level terms, modes 0 to 3 score the remaining invariant sites as
+  all-normal sites, so `incl_all 0` and `1` give the same likelihood.
+  Mode 4 leaves them out (see below). The log says how many sites are
+  listed and what happens to the rest.
 
 ## Inputs
 Required
@@ -267,8 +269,10 @@ true rates (`*-edge_rates.txt`) from `cnets` can also be used together.
 
 The log likelihood that mode 4 prints is computed without the
 acquisition-bias correction, over the sites that were read, with no
-separate term for invariant sites. With `--incl_all 0` only the variable
-sites are read, so mode 4 reconstructs on those alone. The log likelihood
+separate term for invariant sites. With `--incl_all 0` the sites read are
+the variable ones and, under model 3, the normal sites listed again (see
+`cn_type` above); mode 4 reconstructs on those retained sites alone and
+leaves the other invariant sites out. The log likelihood
 equals the one from step 1 only when both steps ran with `--incl_all 1`.
 
 ## Examples
