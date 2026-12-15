@@ -28,6 +28,7 @@ endif()
 
 add_executable(cneta_unit_tests
     test_stats.cpp
+    test_genome.cpp
     test_model.cpp
     test_parse_cn.cpp
     test_tree_op.cpp
