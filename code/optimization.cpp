@@ -2066,7 +2066,7 @@ void max_likelihood_BFGS(evo_tree& rtree, const map<int, vector<vector<int>>>& v
         int n_types = (int)opt_type.wgd_slots.size();
         for(int k = 0; k < opt_type.n_wgd_groups; ++k){
             for(int t = 0; t < n_types; ++t){
-                int idx = wgd_var_index(nparams_est, n_types, k, t);
+                int idx = wgd_var_index(nparams_est, opt_type.wgd_n_rates, n_types, k, t);
                 variables[idx] = 1.0;
                 lower_bound[idx] = M_MIN;
                 upper_bound[idx] = M_MAX;
@@ -2236,7 +2236,7 @@ void update_edge_rates_wgd_from_x(evo_tree& rtree, const double* x, int nparams_
         int k = opt_type.wgd_edge_group[eid];
         if(k < 0) continue;
         for(int t = 0; t < n_types; ++t){
-            rtree.edge_rates[eid].*(opt_type.wgd_slots[t].edge_field) *= x[wgd_var_index(nparams_est, n_types, k, t)];
+            rtree.edge_rates[eid].*(opt_type.wgd_slots[t].edge_field) *= x[wgd_var_index(nparams_est, opt_type.wgd_n_rates, n_types, k, t)];
         }
     }
 }

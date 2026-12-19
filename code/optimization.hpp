@@ -100,8 +100,16 @@ struct OPT_TYPE{
   string wgd_shift_samples;
   vector<int> wgd_edge_group;
   int n_wgd_groups = 0;
-  // Rate types with a WGD multiplier: the rates estimated for cn_type, in the same order.
+  // Rate types with a WGD multiplier: the rates estimated for cn_type whose chain has
+  // events in the data, in the same order as the rates. A chain without observed events is
+  // not in the likelihood, so its rate and multiplier would only follow the starting value.
   vector<BsrRateSlot> wgd_slots;
+  // Number of rates estimated for cn_type (all types, also those without a chain in the
+  // likelihood). They come first in the optimiser's variables, before the multipliers.
+  int wgd_n_rates = 0;
+  // Names of the rates estimated for cn_type that have no chain in the likelihood.
+  // Reported as NA with --wgd_shift_samples.
+  vector<string> wgd_inactive_rates;
 
   // L-BFGS-B stopping and restart settings (cnetml --factr, --max_restarts,
   // --loglh_epsilon; see L_BFGS_B).
@@ -321,9 +329,19 @@ inline bool uses_edge_rates(const OPT_TYPE& opt_type){
 }
 
 // --wgd_shift_samples: position in x of the multiplier of rate type t of WGD k. The
-// multipliers follow the branch parameters and the n_types global rates.
-inline int wgd_var_index(int nparams_est, int n_types, int k, int t){
-    return nparams_est + n_types + k * n_types + t + 1;
+// multipliers follow the branch parameters and the n_rates global rates. n_types is the
+// number of rate types with a multiplier (n_types <= n_rates).
+inline int wgd_var_index(int nparams_est, int n_rates, int n_types, int k, int t){
+    return nparams_est + n_rates + k * n_types + t + 1;
+}
+
+// --wgd_shift_samples: true when the rate called name (dup, del, chr_gain, chr_loss, wgd)
+// has no chain in the likelihood, so the data say nothing about it.
+inline bool wgd_rate_is_inactive(const OPT_TYPE& opt_type, const string& name){
+    for(const string& n : opt_type.wgd_inactive_rates){
+        if(n == name) return true;
+    }
+    return false;
 }
 
 // --wgd_shift_samples: the edges below a WGD use the global rates times its multipliers,

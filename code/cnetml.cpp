@@ -918,6 +918,18 @@ RateSet rateset_for_edge(const evo_tree& tree, int eid, bool use_edge_rates){
     return global_rateset_from_tree(tree);
 }
 
+// --wgd_shift_samples: the rates whose chain has no events in the data are not estimated.
+// Set them to 0 where rates are summed into expected event counts.
+RateSet rateset_without_inactive_rates(RateSet rs, const OPT_TYPE& opt_type){
+    if(opt_type.wgd_edge_group.empty()) return rs;
+    if(wgd_rate_is_inactive(opt_type, "dup")) rs.dup = 0.0;
+    if(wgd_rate_is_inactive(opt_type, "del")) rs.del = 0.0;
+    if(wgd_rate_is_inactive(opt_type, "chr_gain")) rs.chr_gain = 0.0;
+    if(wgd_rate_is_inactive(opt_type, "chr_loss")) rs.chr_loss = 0.0;
+    if(wgd_rate_is_inactive(opt_type, "wgd")) rs.wgd = 0.0;
+    return rs;
+}
+
 bool contains_int(const vector<int>& values, int value){
     return find(values.begin(), values.end(), value) != values.end();
 }
@@ -1050,22 +1062,30 @@ void write_run_summary(ostream& out, const evo_tree& tree, int mode, const LNL_T
     out << "penalized_score\t" << report_double(penalized_score) << "\n";
     out << "K_shift_edges\t" << (bsr_mode == 3 ? to_string(shift_eids.size()) : "NA") << "\n";
     out << "shift_eids\t" << (bsr_mode == 3 ? join_ints(shift_eids) : "NA") << "\n";
-    out << "dup_rate_reference\t" << report_double(tree.dup_rate) << "\n";
-    out << "del_rate_reference\t" << report_double(tree.del_rate) << "\n";
-    out << "chr_gain_rate_reference\t" << report_double(tree.chr_gain_rate) << "\n";
-    out << "chr_loss_rate_reference\t" << report_double(tree.chr_loss_rate) << "\n";
-    out << "wgd_rate_reference\t" << report_double(tree.wgd_rate) << "\n";
+    // --wgd_shift_samples: a rate without events of its kind in the data is not estimated
+    const bool wgd_shift = !opt_type.wgd_edge_group.empty();
+    auto rate_text = [&](const string& name, double value){
+        return (wgd_shift && wgd_rate_is_inactive(opt_type, name)) ? string("NA") : report_double(value);
+    };
+    out << "dup_rate_reference\t" << rate_text("dup", tree.dup_rate) << "\n";
+    out << "del_rate_reference\t" << rate_text("del", tree.del_rate) << "\n";
+    out << "chr_gain_rate_reference\t" << rate_text("chr_gain", tree.chr_gain_rate) << "\n";
+    out << "chr_loss_rate_reference\t" << rate_text("chr_loss", tree.chr_loss_rate) << "\n";
+    out << "wgd_rate_reference\t" << rate_text("wgd", tree.wgd_rate) << "\n";
 
     RateSet effective_rates = compute_length_weighted_effective_rates(tree, uses_edge_rates(opt_type));
-    out << "dup_rate_final_global_weighted\t" << report_double(effective_rates.dup) << "\n";
-    out << "del_rate_final_global_weighted\t" << report_double(effective_rates.del) << "\n";
-    out << "chr_gain_rate_final_global_weighted\t" << report_double(effective_rates.chr_gain) << "\n";
-    out << "chr_loss_rate_final_global_weighted\t" << report_double(effective_rates.chr_loss) << "\n";
-    out << "wgd_rate_final_global_weighted\t" << report_double(effective_rates.wgd) << "\n";
+    out << "dup_rate_final_global_weighted\t" << rate_text("dup", effective_rates.dup) << "\n";
+    out << "del_rate_final_global_weighted\t" << rate_text("del", effective_rates.del) << "\n";
+    out << "chr_gain_rate_final_global_weighted\t" << rate_text("chr_gain", effective_rates.chr_gain) << "\n";
+    out << "chr_loss_rate_final_global_weighted\t" << rate_text("chr_loss", effective_rates.chr_loss) << "\n";
+    out << "wgd_rate_final_global_weighted\t" << rate_text("wgd", effective_rates.wgd) << "\n";
 
-    if(!opt_type.wgd_edge_group.empty()){
+    if(wgd_shift){
         out << "wgd_shift_samples\t" << opt_type.wgd_shift_samples << "\n";
         out << "n_wgd_multipliers\t" << opt_type.n_wgd_groups * opt_type.wgd_slots.size() << "\n";
+        string inactive;
+        for(const string& name : opt_type.wgd_inactive_rates) inactive += (inactive.empty() ? "" : ",") + name;
+        out << "wgd_shift_rates_without_events\t" << (inactive.empty() ? "NA" : inactive) << "\n";
     }
     out << "n_edges\t" << tree.edges.size() << "\n";
     out << "n_leaves\t" << tree.nleaf << "\n";
@@ -1076,6 +1096,9 @@ void write_edge_rate_table(const evo_tree& tree, int num_total_bins, int cn_type
     out << "eid\tstart\tend\tlength\tnmut_expected\tdup_expected\tdel_expected\tchr_gain_expected\tchr_loss_expected\twgd_expected\tnmut_observed\tdup_observed\tdel_observed\tchr_gain_observed\tchr_loss_observed\twgd_observed\tdup_rate\tdel_rate\tchr_gain_rate\tchr_loss_rate\twgd_rate\ttotal_rate\tm_shared\tm_dup\tm_del\tm_chr_gain\tm_chr_loss\tm_wgd\tis_shift_edge\tlocal_clock_id";
     // --wgd_shift_samples: the same 6 columns as in the cnets table (--use_wgd_shift 1)
     const bool wgd_shift = !opt_type.wgd_edge_group.empty();
+    // a rate without events of its kind in the data is not estimated: NA, and left out of the sums
+    auto no_events = [&](const string& name){ return wgd_shift && wgd_rate_is_inactive(opt_type, name); };
+    auto text = [&](const string& name, double value){ return no_events(name) ? string("NA") : report_double(value); };
     if(wgd_shift){
         out << "\twgd_m_dup\twgd_m_del\twgd_m_chr_gain\twgd_m_chr_loss\twgd_m_wgd\tis_wgd_shift_edge";
     }
@@ -1093,9 +1116,10 @@ void write_edge_rate_table(const evo_tree& tree, int num_total_bins, int cn_type
     for(int eid = 0; eid < (int)tree.edges.size(); ++eid){
         RateSet rs = rateset_for_edge(tree, eid, uses_edge_rates(opt_type));
         double blen = tree.edges[eid].length;
-        MutationCountBreakdown expected_counts = compute_expected_mutation_counts_for_edge(rs, blen, cn_type, num_total_bins);
+        RateSet rs_sum = rateset_without_inactive_rates(rs, opt_type);
+        MutationCountBreakdown expected_counts = compute_expected_mutation_counts_for_edge(rs_sum, blen, cn_type, num_total_bins);
         double nmut_expected = sum_expected_mutation_counts(expected_counts);
-        double total_rate = compute_total_mutation_rate_from_rateset(rs, cn_type, num_total_bins);
+        double total_rate = compute_total_mutation_rate_from_rateset(rs_sum, cn_type, num_total_bins);
 
         string m_shared = "NA";
         string m_dup = "NA";
@@ -1143,17 +1167,17 @@ void write_edge_rate_table(const evo_tree& tree, int num_total_bins, int cn_type
             << tree.edges[eid].end + 1 << "\t"
             << report_double(blen) << "\t"
             << report_double(nmut_expected) << "\t"
-            << report_double(expected_counts.dup) << "\t"
-            << report_double(expected_counts.del) << "\t"
-            << report_double(expected_counts.chr_gain) << "\t"
-            << report_double(expected_counts.chr_loss) << "\t"
-            << report_double(expected_counts.wgd) << "\t"
+            << text("dup", expected_counts.dup) << "\t"
+            << text("del", expected_counts.del) << "\t"
+            << text("chr_gain", expected_counts.chr_gain) << "\t"
+            << text("chr_loss", expected_counts.chr_loss) << "\t"
+            << text("wgd", expected_counts.wgd) << "\t"
             << "NA\tNA\tNA\tNA\tNA\tNA\t"
-            << report_double(rs.dup) << "\t"
-            << report_double(rs.del) << "\t"
-            << report_double(rs.chr_gain) << "\t"
-            << report_double(rs.chr_loss) << "\t"
-            << report_double(rs.wgd) << "\t"
+            << text("dup", rs.dup) << "\t"
+            << text("del", rs.del) << "\t"
+            << text("chr_gain", rs.chr_gain) << "\t"
+            << text("chr_loss", rs.chr_loss) << "\t"
+            << text("wgd", rs.wgd) << "\t"
             << report_double(total_rate) << "\t"
             << m_shared << "\t"
             << m_dup << "\t"
@@ -1166,14 +1190,15 @@ void write_edge_rate_table(const evo_tree& tree, int num_total_bins, int cn_type
         if(wgd_shift){
             // the edge rates are the global rates times the WGD multipliers; a rate of 0 has multiplier 1
             int k = opt_type.wgd_edge_group[eid];
-            auto wgd_m = [&](double rate, double global){
+            auto wgd_m = [&](const string& name, double rate, double global){
+                if(no_events(name)) return string("NA");
                 return (k >= 0 && global > 0.0) ? report_double(rate / global) : string("1");
             };
-            out << "\t" << wgd_m(rs.dup, tree.dup_rate)
-                << "\t" << wgd_m(rs.del, tree.del_rate)
-                << "\t" << wgd_m(rs.chr_gain, tree.chr_gain_rate)
-                << "\t" << wgd_m(rs.chr_loss, tree.chr_loss_rate)
-                << "\t" << wgd_m(rs.wgd, tree.wgd_rate);
+            out << "\t" << wgd_m("dup", rs.dup, tree.dup_rate)
+                << "\t" << wgd_m("del", rs.del, tree.del_rate)
+                << "\t" << wgd_m("chr_gain", rs.chr_gain, tree.chr_gain_rate)
+                << "\t" << wgd_m("chr_loss", rs.chr_loss, tree.chr_loss_rate)
+                << "\t" << wgd_m("wgd", rs.wgd, tree.wgd_rate);
             // first edges below a WGD: their start node ends the edge with the WGD
             int start = tree.edges[eid].start;
             int e_above = tree.nodes[start].isRoot ? -1 : tree.nodes[start].e_in;
@@ -1407,7 +1432,7 @@ void write_min_nlnl_tree(evo_tree& min_nlnl_tree, int num_total_bins, string ofi
     if(uses_edge_rates(opt_type) && (int)min_nlnl_tree.edge_rates.size() == (int)min_nlnl_tree.edges.size()){
         cout << "[OUTPUT] Using branch-specific edge_rates to compute nmut." << endl;
         for(int i = 0; i < (int)min_nlnl_tree.edges.size(); i++){
-            mu_all.push_back(compute_total_mutation_rate_from_rateset(min_nlnl_tree.edge_rates[i], cn_type, num_total_bins));
+            mu_all.push_back(compute_total_mutation_rate_from_rateset(rateset_without_inactive_rates(min_nlnl_tree.edge_rates[i], opt_type), cn_type, num_total_bins));
         }
     }else{
         cout << "[OUTPUT] Using global reference rates to compute nmut." << endl;
@@ -1471,7 +1496,7 @@ void write_min_nlnl_tree(evo_tree& min_nlnl_tree, int num_total_bins, string ofi
 // Given a tree, compute its maximum likelihood
 // --wgd_shift_samples: find the edge with each WGD, print what each WGD changes, and
 // record in opt_type which edges use which multipliers.
-void set_wgd_shift_groups(const evo_tree& tree, const string& wgd_shift_samples, int Ns, int cn_type, const vector<int>& sample_num_wgd, OPT_TYPE& opt_type){
+void set_wgd_shift_groups(const evo_tree& tree, const string& wgd_shift_samples, int Ns, int cn_type, const vector<int>& sample_num_wgd, const OBS_DECOMP& obs_decomp, OPT_TYPE& opt_type){
     vector<vector<int>> samples;
     WGD_SHIFT_GROUPS groups;
     try{
@@ -1530,8 +1555,34 @@ void set_wgd_shift_groups(const evo_tree& tree, const string& wgd_shift_samples,
         if(g >= 0) opt_type.wgd_edge_group[eid] = fit_id[g];
     }
     opt_type.n_wgd_groups = n_fit;
-    opt_type.wgd_slots = get_bsr_rate_slots(tree, cn_type, false);
+
+    // A rate has a multiplier only if its chain is in the likelihood, that is, if the data
+    // have events of that kind (the test of set_pmat_decomp_dim). Without them neither the
+    // rate nor its multiplier changes the likelihood, and the fit would only keep their
+    // starting values.
+    vector<BsrRateSlot> all_slots = get_bsr_rate_slots(tree, cn_type, false);
+    opt_type.wgd_n_rates = (int)all_slots.size();
+    opt_type.wgd_slots.clear();
+    opt_type.wgd_inactive_rates.clear();
+    for(const BsrRateSlot& slot : all_slots){
+        const string name = slot.name;
+        bool active;
+        if(name == "dup" || name == "del") active = obs_decomp.max_site_change > 0;
+        else if(name == "wgd") active = obs_decomp.max_wgd > 0;
+        else active = obs_decomp.max_chr_change > 0;
+        if(active) opt_type.wgd_slots.push_back(slot);
+        else opt_type.wgd_inactive_rates.push_back(name);
+    }
     cout << "  " << n_fit * opt_type.wgd_slots.size() << " WGD multipliers are estimated with the rates" << endl;
+    if(!opt_type.wgd_inactive_rates.empty()){
+        cout << "  No multiplier for";
+        for(const string& name : opt_type.wgd_inactive_rates) cout << " " << name;
+        cout << ": the data have no events of that kind, so the likelihood does not depend on the rate. "
+             << "Its rate and multiplier are reported as NA." << endl;
+    }
+    if(n_fit > 0 && opt_type.wgd_slots.empty()){
+        cout << "Warning: no rate has events in the data, so there is nothing to multiply. The fit goes on without multipliers." << endl;
+    }
 }
 
 
@@ -2343,7 +2394,7 @@ int main(int argc, char** const argv){
         tree.init_edge_rates(global_rates);
 
         if(wgd_shift_samples != ""){
-            set_wgd_shift_groups(tree, wgd_shift_samples, Ns, cn_type, sample_num_wgd, opt_type);
+            set_wgd_shift_groups(tree, wgd_shift_samples, Ns, cn_type, sample_num_wgd, obs_decomp, opt_type);
         }
 
         maximize_tree_likelihood(tree, num_segments, ofile, vobs, vobs_change, obs_decomp, comps, lnl_type, opt_type, mode, optim, ssize, debug);
