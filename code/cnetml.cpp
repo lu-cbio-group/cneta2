@@ -1546,6 +1546,21 @@ void set_wgd_shift_groups(const evo_tree& tree, const string& wgd_shift_samples,
                      << " (WGD counts come from the mean copy number, or from --meta_file). The fit goes on." << endl;
             }
         }
+        // Nested WGDs: a sample needs one WGD for each WGD above it. The groups are subtrees,
+        // so two that share a sample are nested, and the number of groups with the sample is
+        // the number of WGDs on its path to the root. Samples with none are named above.
+        vector<int> n_wgd_above(sample_num_wgd.size(), 0);
+        for(const vector<int>& group : samples){
+            for(int i : group){
+                if(i < (int)n_wgd_above.size()) ++n_wgd_above[i];
+            }
+        }
+        for(int i = 0; i < (int)n_wgd_above.size(); ++i){
+            if(sample_num_wgd[i] > 0 && sample_num_wgd[i] < n_wgd_above[i]){
+                cout << "Warning: sample " << i + 1 << " is below " << n_wgd_above[i] << " WGDs here but has only "
+                     << sample_num_wgd[i] << " in the data (WGD counts come from the mean copy number, or from --meta_file). The fit goes on." << endl;
+            }
+        }
     }
 
     opt_type.wgd_shift_samples = wgd_shift_samples;

@@ -676,6 +676,34 @@ def test_wgd_shift_samples_does_not_warn_when_the_samples_have_wgds(tmp_path, da
     assert "no WGD in the data" not in result.stdout
 
 
+@pytest.mark.parametrize("added_copies, warned", [(2, True), (5, False)],
+                         ids=["one-wgd-each", "two-wgds-each"])
+def test_wgd_shift_samples_warns_when_nested_wgds_exceed_the_wgds_of_a_sample(
+        added_copies, warned, tmp_path, data_dir, cnetml, run):
+    """"1,2,3;1,3" puts a second WGD below the first, so samples 1 and 3 lie below two.
+    Adding 2 to the copy numbers of the three tumour samples gives each one WGD (mean copy
+    number about 4, above the WGD cut-off 3); adding 5 gives two. Sample 2 has one WGD
+    above it and is fine either way."""
+    rows = []
+    for line in (data_dir / "tiny-cn.txt").read_text().splitlines():
+        sample, chrom, site, cn = line.split()
+        if int(sample) <= cli.NS:
+            cn = str(int(cn) + added_copies)
+        rows.append("\t".join([sample, chrom, site, cn]))
+    cn_file = _write_gz(tmp_path / "wgd-cn.txt.gz", "\n".join(rows) + "\n")
+    result = run([cnetml, *cli.cnetml_score_args(
+        cn_file=cn_file, times_file=data_dir / "tiny-rel-times.txt",
+        tree_file=data_dir / "tiny-tree.txt",
+        **{**WGD_FIT, "-o": tmp_path / "fit.txt", "--cn_type": 2, "--cn_max": 10,
+           "--max_wgd": 2, "--wgd_rate": 0.01, "--wgd_shift_samples": "1,2,3;1,3"})])
+    result.assert_ok()
+    for sample in (1, 3):
+        message = f"sample {sample} is below 2 WGDs here but has only 1 in the data"
+        assert (message in result.stdout) == warned
+    assert "sample 2 is below" not in result.stdout
+    assert "no WGD in the data" not in result.stdout
+
+
 def test_wgd_shift_samples_keeps_the_wgd_multiplier_when_the_data_have_wgds(
         tmp_path, data_dir, cnetml, run):
     """With WGDs in the data the WGD chain is in the likelihood, so the WGD rate has a
