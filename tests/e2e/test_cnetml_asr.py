@@ -85,6 +85,29 @@ def test_different_edge_rates_change_the_reconstruction(asr, edges, tmp_path):
     assert plain_states != varied_states
 
 
+def test_na_for_a_rate_without_events_reads_as_zero(asr, edges, tmp_path):
+    """cnetml writes NA for a rate its likelihood does not use. The table is the input of
+    --edge_rate_file, so NA is read as a rate of 0: the same as a table with 0 there."""
+    _, plain = asr("plain")
+    na_wgd = {**GLOBAL_RATES, "wgd_rate": "NA"}
+    table = write_rate_table(tmp_path / "rates.txt", edges, lambda k: na_wgd)
+    result, with_na = asr("with_na", **{"--edge_rate_file": table})
+    result.assert_ok()
+    for suffix in OUTPUTS:
+        assert (plain.parent / (plain.name + suffix)).read_bytes() == \
+               (with_na.parent / (with_na.name + suffix)).read_bytes(), suffix
+
+
+def test_na_for_a_rate_the_data_use_is_warned_about(asr, edges, tmp_path):
+    """The fixture has site duplications and deletions: with NA (0) on every edge, the
+    reconstruction can not explain them, and says so."""
+    na_dup = {**GLOBAL_RATES, "dup_rate": "NA"}
+    table = write_rate_table(tmp_path / "rates.txt", edges, lambda k: na_dup)
+    result, _ = asr("na_dup", **{"--edge_rate_file": table})
+    result.assert_ok()
+    assert "Warning: dup_rate is zero on every edge" in result.stdout
+
+
 @pytest.mark.parametrize("is_bin, incl_all, what", [
     (1, 0, "33 merged segments"),
     (1, 1, "33 merged segments"),

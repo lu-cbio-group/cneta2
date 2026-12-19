@@ -593,6 +593,12 @@ void evo_tree::read_edge_rates(const string& rate_file) {
     map<string, double> val;
     for(const auto& name : required){
       const string& s = fields[col[name]];
+      // cnetml writes NA for a rate its likelihood does not use (the data have no events of that
+      // kind). Read it as 0; cnetml --mode 4 warns if the data do contain that kind of change.
+      if(s == "NA" && name.size() > 5 && name.compare(name.size() - 5, 5, "_rate") == 0){
+        val[name] = 0.0;
+        continue;
+      }
       size_t pos = 0;
       double v = 0.0;
       try{
