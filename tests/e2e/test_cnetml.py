@@ -672,6 +672,7 @@ def test_wgd_shift_samples_that_are_not_a_subtree_are_refused(
     {"--estmu": 0},
     {"-d": 2},
     {"--mode": 2},
+    {"--constrained": 0},              # free branch lengths: multipliers not identifiable
 ])
 def test_wgd_shift_samples_is_refused_outside_its_settings(
         setting, tmp_path, data_dir, cnetml, run):

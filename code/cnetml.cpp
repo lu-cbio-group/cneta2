@@ -1960,6 +1960,15 @@ int main(int argc, char** const argv){
             cerr << "Error: wgd_shift_samples is only available with bsr_mode=0." << endl;
             exit(EXIT_FAILURE);
         }
+        // With free branch lengths (--constrained 0), doubling every branch length below a WGD
+        // and halving its multipliers leaves the likelihood unchanged, so the multipliers are
+        // not identifiable. With --constrained 1 the tips stay at their sampling times, and
+        // moving a WGD node also changes the branches above it.
+        if(cons != 1){
+            cerr << "Error: --wgd_shift_samples requires --constrained 1 "
+                 << "when fitting CNA rates and WGD multipliers." << endl;
+            exit(EXIT_FAILURE);
+        }
     }
     if(edge_rate_file != "" && mode != 4){
         cerr << "Error: edge_rate_file is only used with mode=4 (ancestral state reconstruction)." << endl;
