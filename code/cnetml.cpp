@@ -1086,6 +1086,8 @@ void write_run_summary(ostream& out, const evo_tree& tree, int mode, const LNL_T
         string inactive;
         for(const string& name : opt_type.wgd_inactive_rates) inactive += (inactive.empty() ? "" : ",") + name;
         out << "wgd_shift_rates_without_events\t" << (inactive.empty() ? "NA" : inactive) << "\n";
+        out << "wgd_shift_solution\t" << (opt_type.wgd_shift_solution == 0 ? "with_multipliers" :
+                                           opt_type.wgd_shift_solution == 1 ? "without_multipliers" : "NA") << "\n";
     }
     out << "n_edges\t" << tree.edges.size() << "\n";
     out << "n_leaves\t" << tree.nleaf << "\n";

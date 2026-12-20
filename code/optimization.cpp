@@ -3256,6 +3256,48 @@ void optimize_tree_by_bsr_mode(
             cerr << "Error: unknown opt_type.rlc_search_method=" << opt_type.rlc_search_method << endl;
             exit(EXIT_FAILURE);
         }
+    } else if(!opt_type.wgd_edge_group.empty() && opt_type.estmu && opt_type.bsr_mode == 0){
+        // --wgd_shift_samples. With every multiplier 1 the model is the one without
+        // multipliers, so a fit with them should never score below that fit; but started from
+        // the given rates it can stop in a worse place. So fit without multipliers first
+        // (all other settings the same), start the fit with them from that tree and those
+        // rates, and keep the better of the two.
+        OPT_TYPE plain_opt = opt_type;
+        plain_opt.wgd_edge_group.clear();
+        plain_opt.n_wgd_groups = 0;
+
+        evo_tree plain_tree = rtree;
+        double plain_nlnl = MAX_NLNL;
+        max_likelihood_BFGS(plain_tree, vobs, vobs_change, obs_decomp, comps,
+                            lnl_type, plain_opt, plain_nlnl, debug);
+
+        if(plain_nlnl < MAX_NLNL){
+            RateSet plain_rates(0, plain_tree.dup_rate, plain_tree.del_rate,
+                                plain_tree.chr_gain_rate, plain_tree.chr_loss_rate, plain_tree.wgd_rate);
+            plain_tree.init_edge_rates(plain_rates);
+            rtree = plain_tree;
+            max_likelihood_BFGS(rtree, vobs, vobs_change, obs_decomp,
+                                comps, lnl_type, opt_type, min_nlnl, debug);
+            // A failed fit has min_nlnl = MAX_NLNL, so it also falls back here.
+            // A gain below 1e-6 is optimiser noise (for example a WGD on a terminal branch,
+            // with no edge below it, changes nothing): then the simpler fit is kept.
+            const double shifted_nlnl = min_nlnl;
+            if(shifted_nlnl < plain_nlnl - 1e-6){
+                opt_type.wgd_shift_solution = 0;
+            }else{
+                rtree = plain_tree;
+                min_nlnl = plain_nlnl;
+                opt_type.wgd_shift_solution = 1;
+            }
+            cout << "[WGD SHIFT] -log likelihood without multipliers " << plain_nlnl
+                 << ", with multipliers " << (shifted_nlnl < MAX_NLNL ? to_string(shifted_nlnl) : string("failed"))
+                 << (opt_type.wgd_shift_solution == 0 ? "" : ": keeping the fit without multipliers (all multipliers 1)")
+                 << endl;
+        }else{
+            // No start from the fit without multipliers: fit as before, from the given rates.
+            max_likelihood_BFGS(rtree, vobs, vobs_change, obs_decomp,
+                                comps, lnl_type, opt_type, min_nlnl, debug);
+        }
     } else {
         max_likelihood_BFGS(rtree, vobs, vobs_change, obs_decomp,
                             comps, lnl_type, opt_type, min_nlnl, debug);

@@ -100,6 +100,11 @@ struct OPT_TYPE{
   string wgd_shift_samples;
   vector<int> wgd_edge_group;
   int n_wgd_groups = 0;
+  // Set by optimize_tree_by_bsr_mode for a fit with these multipliers. The fit starts from the
+  // fit without multipliers, and the better of the two is kept. -1: not decided (no such fit,
+  // or the fit without multipliers failed); 0: the fit with multipliers; 1: the fit without
+  // multipliers, which scored at least as well (all multipliers are then 1).
+  int wgd_shift_solution = -1;
   // Rate types with a WGD multiplier: the rates estimated for cn_type whose chain has
   // events in the data, in the same order as the rates. A chain without observed events is
   // not in the likelihood, so its rate and multiplier would only follow the starting value.
