@@ -639,6 +639,51 @@ def test_wgd_shift_samples_fits_multipliers_below_the_wgd(cn_type, tmp_path, dat
             float(below_rows[1][f"{name}_rate"]), rel=1e-5)
 
 
+# Starting rates far from the fitted ones (0.1; the fit gives much lower rates).
+FAR_START = {"--cn_type": 0, "--is_bin": 1, "--dup_rate": 0.1, "--del_rate": 0.1}
+
+
+def _score_fits(tmp_path, data_dir, cnetml, run, groups):
+    """Summaries of the fit without --wgd_shift_samples and the one with it."""
+    run([cnetml, *_fit_on_tiny_tree(data_dir, tmp_path / "fit1.txt", **FAR_START)]).assert_ok()
+    result = run([cnetml, *_fit_on_tiny_tree(
+        data_dir, tmp_path / "fit2.txt", **FAR_START, **{"--wgd_shift_samples": groups})])
+    result.assert_ok()
+    return (read_summary(tmp_path / "fit1.txt.summary.txt"),
+            read_summary(tmp_path / "fit2.txt.summary.txt"), result.stdout)
+
+
+@pytest.mark.parametrize("groups", ["1,3", "1,2,3"])
+def test_wgd_shift_fit_starts_from_the_fit_without_multipliers(groups, tmp_path, data_dir,
+                                                               cnetml, run):
+    """With every multiplier 1 the model is the one without the option, so a fit with
+    multipliers can not be worse than the fit without them. Started from the given rates
+    alone it was: on the tiny data with starting rates 0.1, the log-likelihood was -44.2
+    for "1,3" against -34.6 without the option. The fit now starts from the fit without
+    multipliers and keeps the better of the two."""
+    fit1, fit2, stdout = _score_fits(tmp_path, data_dir, cnetml, run, groups)
+    assert float(fit2["raw_logL"]) >= float(fit1["raw_logL"]) - LOGL_TOLERANCE
+    assert fit2["wgd_shift_solution"] == "with_multipliers"
+    assert "[WGD SHIFT] -log likelihood without multipliers" in stdout
+    assert "wgd_shift_solution" not in fit1
+
+
+def test_wgd_shift_fit_keeps_the_fit_without_multipliers_when_they_do_not_help(
+        tmp_path, data_dir, cnetml, run):
+    """A WGD on the terminal branch of sample 1 has no edge below it, so its multipliers
+    change nothing and the fit with them can not score better. The fit without
+    multipliers is kept: the same score, and every multiplier in the table is 1."""
+    fit1, fit2, stdout = _score_fits(tmp_path, data_dir, cnetml, run, "1")
+    assert float(fit2["raw_logL"]) == pytest.approx(float(fit1["raw_logL"]), rel=LOGL_TOLERANCE)
+    assert fit2["wgd_shift_solution"] == "without_multipliers"
+    assert "keeping the fit without multipliers" in stdout
+    for row in _table(tmp_path / "fit2.txt.edge_rates.txt"):
+        for name in ("dup", "del"):
+            assert float(row[f"wgd_m_{name}"]) == 1
+            assert float(row[f"{name}_rate"]) == pytest.approx(
+                float(fit2[f"{name}_rate_reference"]), rel=1e-5)
+
+
 def test_wgd_shift_samples_warns_when_the_data_have_no_wgd_below_it(tmp_path, data_dir,
                                                                     cnetml, run):
     """The place of a WGD (--wgd_shift_samples) and the WGD counts of the data are
