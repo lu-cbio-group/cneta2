@@ -257,6 +257,10 @@ TEST_CASE("At the lowest root age every branch is still at least BLEN_MIN, whate
     evo_tree tree = read_tree_info(data_path("tiny-tree.txt"), NS);
     std::vector<int> knodes = get_inodes_bottom_up(tree, 0);
     double min_root = tree.get_min_root_age();
+    // Sample 3 was taken 4 years before the others and is two branches below
+    // the tumour MRCA (7 -> 6 -> 3): 0.001 for each of those branches, 0.001
+    // for the MRCA's branch to the root and 0.001 that the ratios keep spare.
+    REQUIRE(min_root == Catch::Approx(4.0 + 4 * BLEN_MIN));
 
     for(double ratio : {MIN_RATIO, 0.5, MAX_RATIO}){
         std::vector<double> ratios = tree.get_ratio_from_age();

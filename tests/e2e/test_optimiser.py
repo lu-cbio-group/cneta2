@@ -196,15 +196,18 @@ def test_refits_from_different_starts_agree(tmp_path, data_dir, cnetml, run,
     )
 
 
-def test_a_fit_does_not_end_below_its_starting_score(tmp_path, data_dir,
-                                                     cnetml, run):
+@pytest.mark.parametrize("scale_tobs", [1, 0.5])
+def test_a_fit_does_not_end_below_its_starting_score(scale_tobs, tmp_path,
+                                                     data_dir, cnetml, run):
     """Mode 3 with chromosome-level changes only (-d 3 --cn_type 1) and the
     rates estimated. The fit starts from the tree and rates that mode 2
     scores, so it must end at that score or higher. On this data the fit
     used to keep stale branch lengths once the root age reached its lower
-    bound, and ended at -17.36, below the starting -13.18."""
+    bound, and ended at -17.36, below the starting -13.18. With
+    --scale_tobs 0.5 the bound was below the root age the tree needs, and
+    the fit stopped with a negative branch length."""
     args = {"-d": 3, "--cn_type": 1, "--chr_gain_rate": 0.001,
-            "--chr_loss_rate": 0.001}
+            "--chr_loss_rate": 0.001, "--scale_tobs": scale_tobs}
     common = dict(cn_file=data_dir / "tiny-cn.txt.gz",
                   times_file=data_dir / "tiny-rel-times.txt",
                   tree_file=data_dir / "tiny-tree.txt")
