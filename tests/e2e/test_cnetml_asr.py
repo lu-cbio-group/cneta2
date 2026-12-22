@@ -140,6 +140,19 @@ def test_the_log_says_mode_4_leaves_out_the_unlisted_normal_sites(asr):
     assert "scored as all-normal" not in result.stdout
 
 
+def test_mode_4_with_cn_type_1_keeps_the_short_site_list(asr):
+    """--cn_type 1 with --incl_all 0 used to be switched to --incl_all 1, so
+    mode 4 reconstructed all 50 sites. Now it keeps the 9 changed sites plus
+    one site for each of the 15 chromosomes with none, for its
+    chromosome-level term."""
+    result, _ = asr("type1", **{"--cn_type": 1, "--incl_all": 0,
+                                "--chr_gain_rate": 0.001, "--chr_loss_rate": 0.001})
+    result.assert_ok()
+    assert "using --incl_all 1" not in result.stdout
+    assert ("Mode 4 reconstructs ancestral states for 24 retained input sites "
+            "(26 sites normal in every sample were left out)") in result.stdout
+
+
 @pytest.mark.parametrize("overrides, message", [
     ({"-d": 2}, "requires model 3"),
     ({"--mode": 3}, "only used with mode=4"),
