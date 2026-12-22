@@ -1301,6 +1301,17 @@ vector<double> evo_tree::get_ratio_from_age(){
 }
 
 
+// The lowest root age at which update_edges_from_ratios keeps every branch at
+// least BLEN_MIN long, whatever the ratios. Each internal node is placed at
+// least BLEN_MIN above the oldest tip below it (counting BLEN_MIN for each
+// branch on the way down), so only the root needs a bound: one BLEN_MIN for the
+// root's branch to the tumour MRCA and one for the MRCA itself.
+double evo_tree::get_min_root_age(){
+    int mrca = nleaf - 1 + root_node_id - 1;   // the root's other daughter, as in update_edges_from_ratios
+    return get_tips_max_age(mrca) + 2 * BLEN_MIN;
+}
+
+
 // Find branch lengths from ratios of node times. Called each time a new tree is returned during tree search
 // Assume tip times are given by tobs
 // Have to update branch lengths from top to bottom

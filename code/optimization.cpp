@@ -1052,8 +1052,6 @@ void update_variables_transformed(evo_tree& rtree, double *x, LNL_TYPE& lnl_type
             // store original ratios
             vector<double> ratios = rtree.get_ratio_from_age();
 
-            double min_root = lnl_type.max_tobs + rtree.nleaf * BLEN_MIN;
-
             if(debug){
                 int nratios = rtree.nleaf - 1;
                 cout << "There are " << nratios << " ratios" << endl;
@@ -1067,7 +1065,6 @@ void update_variables_transformed(evo_tree& rtree, double *x, LNL_TYPE& lnl_type
                     cout << "\t" << val;
                 }
                 cout << endl;
-                cout << "min age of root allowed " << min_root << endl;
             } // debug
 
             // The estimated value may be nan
@@ -1080,11 +1077,11 @@ void update_variables_transformed(evo_tree& rtree, double *x, LNL_TYPE& lnl_type
                 ratios[i] = val;
             }
 
-            // If the optimized root is close to the boundary, revert to original values to avoid very small branches
-            if(fabs(x[1] - min_root) > SMALL_VAL){
-              // cout << "\n\nupdate all branches" << endl;
-              rtree.update_edges_from_ratios(ratios, lnl_type.knodes);
-            }
+            // Always update, so the score is a function of x. The root age's lower
+            // bound (max_likelihood_BFGS) keeps every branch at least BLEN_MIN.
+            // Skipping the update near the bound kept the branch lengths of the
+            // previous evaluation, and the fit could end below its starting score.
+            rtree.update_edges_from_ratios(ratios, lnl_type.knodes);
 
             if(!is_age_time_consistent(rtree.get_node_times(), rtree.get_node_ages())){
               cout << "Updated tree has inconsistent time/ages after updating the optimized tree!" << endl;
@@ -1919,6 +1916,10 @@ void max_likelihood_BFGS(evo_tree& rtree, const map<int, vector<vector<int>>>& v
             variables[1] = ratios[0];
             // make minimal age of root much larger than maximum observed time to avoid very small branch lengths and failing in optimization
             lower_bound[1] = lnl_type.max_tobs * opt_type.scale_tobs + rtree.nleaf * BLEN_MIN;
+            // and no lower than the age at which the ratios still give every branch
+            // at least BLEN_MIN (higher on a deep tree), so every root age in the
+            // box gives a valid tree
+            lower_bound[1] = max(lower_bound[1], rtree.get_min_root_age());
             // age at 1st sample, so need to add time until last sample
             upper_bound[1] = lnl_type.max_tobs + patient_age;
 
