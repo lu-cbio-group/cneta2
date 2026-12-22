@@ -285,6 +285,19 @@ TEST_CASE("a new best tree replaces the worst and is reported", "[tree_op]"){
     REQUIRE(kept.order == std::vector<int>{2, 1, 0});
 }
 
+TEST_CASE("a second replacement finds the worst tree at its new position", "[tree_op]"){
+    KeptTrees kept;
+
+    // After the first replacement the worst tree (-20) is tree 0, ranked last.
+    REQUIRE_FALSE(replace_worst_kept_tree(kept.trees, kept.scores, kept.order, candidate_with_score(-15.0)));
+    REQUIRE(kept.order == std::vector<int>{1, 2, 0});
+
+    // Tree 0 is replaced; the best tree (-10, tree 1) is kept.
+    REQUIRE_FALSE(replace_worst_kept_tree(kept.trees, kept.scores, kept.order, candidate_with_score(-12.0)));
+    REQUIRE(kept.scores == std::vector<double>{-12.0, -10.0, -15.0});
+    REQUIRE(kept.order == std::vector<int>{1, 0, 2});
+}
+
 TEST_CASE("a tree worse than every kept tree changes nothing", "[tree_op]"){
     KeptTrees kept;
     const evo_tree candidate = candidate_with_score(-40.0);
