@@ -158,8 +158,9 @@ Mutation types (`cn_type`)
   `cn_type 1` uses the
   chromosome-level estimate and warns if copy numbers vary within a
   chromosome. Every chromosome in the input is represented: with
-  `is_bin 0` all input sites are retained, and with `is_bin 1` a
-  chromosome whose bins are all normal is one segment. `cn_type 2` measures site changes
+  `is_bin 0` and `incl_all 0` a chromosome with no changed site keeps
+  one site (see below), and with `is_bin 1` a chromosome whose bins are
+  all normal is one segment. `cn_type 2` measures site changes
   from the baseline implied by WGD, without a chromosome adjustment.
   `cn_type 3` uses a diploid baseline for chromosome and site changes.
   The diagnostic can still report evidence of WGD with `cn_type 0` or `3`.
@@ -167,7 +168,7 @@ Mutation types (`cn_type`)
   With model 3, `is_bin 0` and `incl_all 0`, a site that is normal in
   every sample is still listed if it has a site-level change once the
   chromosome-level change is split off (normal copy numbers on a gained
-  chromosome), and with `cn_type` 3 or 4, when the data have
+  chromosome), and with `cn_type` 1, 3 or 4, when the data have
   chromosome-level changes, one site is listed for a chromosome with no
   other site, for its chromosome-level term. When the likelihood has
   site-level terms, modes 0 to 3 score the remaining invariant sites as

@@ -234,7 +234,11 @@ def test_model3_chromosome_only_scores_with_or_without_invariant_sites(
     in the input must count, whatever the layout. The reference is
     --is_bin 0 with every site listed. With --is_bin 1 the 15 chromosomes
     whose bins are all normal used to be left out (-9.61 instead of -13.18)
-    until runs of normal bins became segments too (#49)."""
+    until runs of normal bins became segments too (#49). --is_bin 0
+    --incl_all 0 lists the 9 changed sites plus one site for each of the 15
+    chromosomes with none, for its chromosome-level term (it used to be
+    switched to --incl_all 1). The other 26 invariant sites get no term,
+    since type 1 has no site-level likelihood."""
     scores = {}
     for is_bin in (0, 1):
         for incl_all in (0, 1):
@@ -249,6 +253,10 @@ def test_model3_chromosome_only_scores_with_or_without_invariant_sites(
                 ),
             ]).assert_ok()
             assert "copy numbers vary within a chromosome" in result.stderr
+            if (is_bin, incl_all) == (0, 0):
+                assert "Using segments:\t\t24" in result.stdout
+                assert ("Of the 41 invariant sites, 15 are listed as sites and 26 are "
+                        "left out: the likelihood has no site-level terms") in result.stdout
             scores[(is_bin, incl_all)] = parse_scored_logl(result.stdout)
 
     reference = scores[(0, 1)]

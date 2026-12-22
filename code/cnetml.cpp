@@ -2054,11 +2054,6 @@ int main(int argc, char** const argv){
     // the ones in use. Before, incl_all 1 cleared correct_bias after the
     // printout and incl_all 0 accepted correct_bias 0, which dropped the
     // invariant sites from the likelihood. [2026-10-28 changed]
-    if(model == DECOMP && cn_type == EXCLUDE_SEG && !is_rcn && !is_bin && !incl_all){
-        // The chromosome and WGD observations are carried by the site records.
-        cout << "Note: using --incl_all 1 to retain chromosome observations with --cn_type 1" << endl;
-        incl_all = 1;
-    }
     if(!is_bin){
         if(!incl_all && !correct_bias){
             cout << "Note: incl_all 0 leaves the invariant sites out of the site list; using correct_bias 1 to add their likelihood back" << endl;
