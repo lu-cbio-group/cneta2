@@ -369,6 +369,9 @@ public:
 
   // Functions related to convertion of branch length ratios and node age
   vector<double> get_ratio_from_age();
+  // The lowest root age at which update_edges_from_ratios keeps every branch
+  // at least BLEN_MIN long, whatever the ratios
+  double get_min_root_age();
   void update_edges_from_ratios(const vector<double>& ratios, const vector<int>& knodes);
   void update_edge_from_ratio(double ratio, int eid);    // not used for now, issues remain on updating dependent edges
 

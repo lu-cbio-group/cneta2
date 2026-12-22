@@ -12,6 +12,8 @@ is the same symptom, seen on one machine.
 
 The second check refits the same model from different starting points; at
 a true optimum the start does not matter.
+
+The third: a fit can never end below the score of its own starting point.
 """
 
 from __future__ import annotations
@@ -21,7 +23,7 @@ import re
 import pytest
 
 from helpers import cli
-from helpers.outputs import read_summary
+from helpers.outputs import parse_scored_logl, read_summary
 
 from conftest import Simulation
 
@@ -191,4 +193,34 @@ def test_refits_from_different_starts_agree(tmp_path, data_dir, cnetml, run,
     spread = max(scores.values()) - min(scores.values())
     assert spread <= TOLERANCE, (
         f"the maximised log-likelihood depends on the starting point: {scores}"
+    )
+
+
+@pytest.mark.parametrize("scale_tobs", [1, 0.5])
+def test_a_fit_does_not_end_below_its_starting_score(scale_tobs, tmp_path,
+                                                     data_dir, cnetml, run):
+    """Mode 3 with chromosome-level changes only (-d 3 --cn_type 1) and the
+    rates estimated. The fit starts from the tree and rates that mode 2
+    scores, so it must end at that score or higher. On this data the fit
+    used to keep stale branch lengths once the root age reached its lower
+    bound, and ended at -17.36, below the starting -13.18. With
+    --scale_tobs 0.5 the bound was below the root age the tree needs, and
+    the fit stopped with a negative branch length."""
+    args = {"-d": 3, "--cn_type": 1, "--chr_gain_rate": 0.001,
+            "--chr_loss_rate": 0.001, "--scale_tobs": scale_tobs}
+    common = dict(cn_file=data_dir / "tiny-cn.txt.gz",
+                  times_file=data_dir / "tiny-rel-times.txt",
+                  tree_file=data_dir / "tiny-tree.txt")
+
+    start = run([cnetml, *cli.cnetml_score_args(**common, **args)]).assert_ok()
+    start_score = parse_scored_logl(start.stdout)
+
+    out_file = tmp_path / "fit.txt"
+    run([cnetml, *cli.cnetml_score_args(
+        **common, **{**args, "--mode": 3, "-o": out_file, "--optim": 1,
+                     "--estmu": 1})]).assert_ok()
+    fitted = float(read_summary(tmp_path / "fit.txt.summary.txt")["raw_logL"])
+
+    assert fitted >= start_score - TOLERANCE, (
+        f"the fit ended at {fitted}, below its starting score {start_score}"
     )

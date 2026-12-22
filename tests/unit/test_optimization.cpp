@@ -248,3 +248,31 @@ TEST_CASE("compute_rlc_ic counts the shared parameters in AICc only", "[optimiza
         REQUIRE(tiny.aic == Catch::Approx(2008.0));
     }
 }
+
+// The constrained fit (--constrained 1) varies the root age and one ratio per
+// other internal node; update_edges_from_ratios turns them into branch lengths.
+// Its lower bound on the root age is get_min_root_age, so every root age the
+// optimiser can try must give a tree whose branches are all at least BLEN_MIN.
+TEST_CASE("At the lowest root age every branch is still at least BLEN_MIN, whatever the ratios", "[optimization]"){
+    evo_tree tree = read_tree_info(data_path("tiny-tree.txt"), NS);
+    std::vector<int> knodes = get_inodes_bottom_up(tree, 0);
+    double min_root = tree.get_min_root_age();
+    // Sample 3 was taken 4 years before the others and is two branches below
+    // the tumour MRCA (7 -> 6 -> 3): 0.001 for each of those branches, 0.001
+    // for the MRCA's branch to the root and 0.001 that the ratios keep spare.
+    REQUIRE(min_root == Catch::Approx(4.0 + 4 * BLEN_MIN));
+
+    for(double ratio : {MIN_RATIO, 0.5, MAX_RATIO}){
+        std::vector<double> ratios = tree.get_ratio_from_age();
+        ratios[0] = min_root;
+        for(size_t i = 1; i < ratios.size(); ++i) ratios[i] = ratio;
+
+        tree.update_edges_from_ratios(ratios, knodes);
+
+        REQUIRE(tree.nodes[tree.root_node_id].age == Catch::Approx(min_root));
+        for(int eid = 0; eid < (int)tree.edges.size(); ++eid){
+            if(tree.is_normal_sample_edge(eid)) continue;   // length 0 by design
+            REQUIRE(tree.edges[eid].length >= BLEN_MIN - 1e-10);
+        }
+    }
+}

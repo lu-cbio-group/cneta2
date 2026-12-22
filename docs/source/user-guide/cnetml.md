@@ -132,6 +132,10 @@ Optimiser (`--optim 1`, L-BFGS-B, the default)
   The optimiser works on the logarithm of every rate, multiplier, branch
   length and root age, and on the node-age ratios as they are, so one step
   and one tolerance mean the same relative change for every parameter.
+  With `--constrained 1` the root age is at least `scale_tobs` times the
+  largest sampling-time difference plus 0.001 per sample (the normal one
+  included), and higher where
+  the tree needs an older root to keep every branch at least 0.001 long.
   The gradient is taken by central differences. At the end of a run
   `cnetml` prints how many fits stopped on which test; `--verbose 1` adds
   one line per fit.

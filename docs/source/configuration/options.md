@@ -213,7 +213,7 @@ the simulation (`cnets` has no `--cn_type` option).
 | `--miter` | `-m` | 2000 | positive integer | Maximum optimiser iterations |
 | `--loglh_epsilon` | | 0.001 | > 0 | Tolerance for treating two log-likelihoods as equal |
 | `--ssize` | `-z` | 0.01 | > 0 | Initial step size for GSL optimisation |
-| `--scale_tobs` | | 1.0 | > 0 | Scale factor on the maximum sampling-time difference giving the lower bound of root age in constrained (L-BFGS-B) optimisation |
+| `--scale_tobs` | | 1.0 | > 0 | Scale factor on the maximum sampling-time difference giving the lower bound of root age in constrained (L-BFGS-B) optimisation; raised where the tree needs an older root to keep every branch at least 0.001 long |
 
 ### Mutation rates (initial or fixed values)
 
